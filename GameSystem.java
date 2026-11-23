@@ -1,0 +1,76 @@
+import java.awt.geom.Ellipse2D;
+
+import javax.swing.JFrame;
+
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
+public class GameSystem 
+{
+    private Node root;
+    private Node branch;
+    private Node leaf;
+    private Button button;
+    private GameSystem()
+    {
+        buildScene();
+    }
+    static GameSystem gameSystem = new GameSystem();
+    public static GameSystem getInstance()
+    {
+        return gameSystem;
+    }
+    private void buildScene()
+    {
+        root = new Node();
+        branch = new Node();
+        leaf = new Node();
+        root.addChildren(branch);
+        branch.addChildren(leaf);
+        root.addElement(new Element(new Rectangle(0, 0, 200, 200), 0));
+        branch.setSize(new Pair(100, 100));
+        branch.addElement(new Element(new Rectangle(0, 0, 100, 100), 1));
+        leaf.setSize(new Pair(50, 50)).setPosition(new Pair(10, 10)).setScale(new Pair(2, 2));
+        leaf.addElement(new Element(new Ellipse2D.Double(0, 0, 40, 40), 2));
+        leaf.addElement(new Element(new Rectangle(30, 30, 15, 15), 3));
+        button = new Button();
+        root.addChildren(button);
+        button.setSize(new Pair(60, 30));
+        button.setPosition(new Pair(120, 150));
+        button.setSubElement
+        (
+            new Element(new Rectangle(0, 0, 60, 30), 1), // NORMAL 红
+            new Element(new Rectangle(0, 0, 60, 30), 3), // PRESSED 绿
+            new Element(new Rectangle(0, 0, 60, 30), 2)  // HOVERED 蓝
+        );
+        button.addReacton(action ->
+        {
+            System.out.println(action);
+            if (action.action() == MouseActionType.LPRESS)
+            {
+                leaf.removeAnimationType(MoveTo.class);
+                leaf.addAnimation(new MoveTo(leaf, 40, new Pair(40, 10)));
+            }
+            else if (action.action() == MouseActionType.LRELEASE)
+            {
+                leaf.removeAnimationType(MoveTo.class);
+                leaf.addAnimation(new MoveTo(leaf, 40, new Pair(10, 10)));
+            }
+        });
+    }
+    public void update()
+    {
+        // double t = System.currentTimeMillis() / 1000.0;
+        // double s = 1.0 + 0.5 * Math.sin(t);
+        // root.setScale(new Pair(s, s));
+        // branch.setPositon(new Pair(50 + 40 * Math.sin(t), 50 + 40 * Math.cos(t)));
+        root.update();
+    }
+    public void paint(Graphics2D g)
+    {
+        root.paint(g);
+    }
+    public Node getRoot()
+    {
+        return root;
+    }
+}
