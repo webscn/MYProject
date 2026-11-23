@@ -22,48 +22,63 @@ public class Button extends Node implements Clickable
     {
         reactions.add(reaction);
     }
-    //--------------------------------paint--------------------------------
-    public Button setSubElement(Element... element)
-    {
-        subElements = element;
-        return this;
-    }
+    //--------------------------------update--------------------------------
+
     @Override public void update()
     {
-        if(subDirty)
-        {
-            subNode.clearElement();
-            subNode.addElement(subElements[state.getCode()]);
-            subDirty = false;
-        }
+        updateSubNode();
         super.update();
     }
-    private ButtonState state = ButtonState.NORMAL;
-    private Node subNode = new Node();
-    private Element[] subElements = new Element[10];
-    private boolean subDirty = true;
-    private void changeState(MouseAction event)
+    //---------------------------------state--------------------------------
+    protected ButtonState state = ButtonState.NORMAL; public ButtonState getState() { return state; }
+        public void setState(ButtonState newState)
+        {
+            if (state == newState)
+            {
+                return;
+            }
+            state = newState;
+            subDirty = true;
+        }
+    protected Node subNode = new Node();
+        protected void updateSubNode()
+        {
+            if(subDirty)
+            {
+                subNode.clearElement();
+                subNode.addElement(subElements[state.getCode()]);
+                subDirty = false;
+            }
+        }
+    protected Element[] subElements = new Element[10];
+        public Button setSubElement(Element... elements)
+        {
+            subElements = elements;
+            return this;
+        }
+    protected boolean subDirty = true;
+    protected void changeState(MouseAction event)
     {
-        ButtonState stateCopy = state;
+        ButtonState Laststate = state;
         switch (event.action())
         {
             case MouseActionType.LPRESS:
-                state = ButtonState.PRESSED;
+                setState(ButtonState.PRESSED);
                 break;
             case MouseActionType.ENTER:
-                state = ButtonState.HOVERED;
+                setState(ButtonState.HOVERED);
                 break;
             case MouseActionType.LRELEASE:
-                state = ButtonState.HOVERED;
+                setState(ButtonState.HOVERED);
                 break;
             case MouseActionType.EXIT:
-                state = ButtonState.NORMAL;
+                setState(ButtonState.NORMAL);
                 break;
             default:
-                state = ButtonState.NORMAL;
+                setState(ButtonState.NORMAL);
                 break;
         }
-        if(stateCopy != state)
+        if(Laststate != state)
         {
             subDirty = true;
         }

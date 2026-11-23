@@ -21,18 +21,7 @@ public class Router
 
         Node.HitInfo hitInfo = GameSystem.getInstance().getRoot().clickedNode(new Pair(mouseAction.x(), mouseAction.y()));
 
-        if (mouseActionType == MouseActionType.LPRESS)
-        {
-            if (hitInfo != null)
-            {
-                System.out.println(hitInfo.target().getClass());
-            }
-            if(hitInfo == null || hitInfo.target() != keyBoardListener)
-            {
-                keyBoardListener = null;
-                System.out.println("KeyRouter: cancle key listener");
-            }
-        }
+        checkKeyListener(hitInfo, mouseActionType);//检查键盘事件的焦点
         
         if (mouseActionType == MouseActionType.NONE)
         {
@@ -61,6 +50,29 @@ public class Router
         return;
     }
     //--------------------------------KeyRouter--------------------------------
+    private void checkKeyListener(Node.HitInfo hitInfo, MouseActionType mouseActionType)
+    {
+        if (mouseActionType != MouseActionType.LPRESS)
+        {
+            return;
+        }
+        Inputable presentInputable = null;
+        if (hitInfo != null && hitInfo.target() instanceof Inputable inputable)
+        {
+            presentInputable = inputable;
+        }
+        if (presentInputable != keyBoardListener) // 两边都可能为 null，同引用跳过
+        {
+            if (keyBoardListener != null)
+            {
+                keyBoardListener.detachFromRouter();
+            }
+            if (presentInputable != null)
+            {
+                presentInputable.attachToRouter();
+            }
+        }
+    }
     private Inputable keyBoardListener = null;
         public static void setKeyBoardListener(Inputable listener) // static method, can be called without an instance of the class
         {

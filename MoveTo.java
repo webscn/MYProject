@@ -8,6 +8,11 @@ public class MoveTo extends Animation
         super(totalFrame, 0, targetNode);
         this.targetPosition = targetPosition;
     }
+    public MoveTo withEasing(Easing easing)
+    {
+        this.easing = easing;
+        return this;
+    }
     public void onUpdate()
     {
         targetNode.setPosition(targetPosition.sub(delta.mul(1 - easing.ease(getPercent()))));

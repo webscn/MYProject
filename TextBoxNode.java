@@ -1,14 +1,11 @@
-import java.awt.Font;
 import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
-import java.awt.event.KeyEvent;
 public final class TextBoxNode extends Button implements Inputable
 {
     public TextBoxNode()
     {
-        addChildren(textContaine);
     }
 
     //--------------------------------implements EventListener--------------------------------
@@ -24,41 +21,77 @@ public final class TextBoxNode extends Button implements Inputable
                 reaction.accept(key);
             }
         }
+        public void attachToRouter()
+        {
+            Router.setKeyBoardListener(this);
+            setState(ButtonState.FOCUSED);
+        }
+        public void detachFromRouter()
+        {
+            Router.setKeyBoardListener(null);
+            setState(ButtonState.NORMAL);
+        }
     //---------------------------------implements Input--------------------------------
-    public void attachToRouter()
-    {
-        Router.setKeyBoardListener(this);
-    }
-    public void detachFromRouter()
-    {
-        Router.setKeyBoardListener(null);
-    }
-    private Node textContaine = new Node();
+
     private String inputText = ""; public String getInputText() { return inputText; }
         public void inputKey(Character key)
         {
             if(!Character.isISOControl(key))
             {
                 inputText += (char)key;
-                updateShownInput();
+                updateSubNode();
             }
             else if(key == '\b')
             {
                 if(inputText.length() == 0)
                     return;
                 inputText = inputText.substring(0, inputText.length() - 1);
-                updateShownInput();
+                updateSubNode();
             }
             else if(key == '\n')
             {
                 applyKeyAction('\n');
             }
         }
-    private void updateShownInput()
+    @Override 
+    protected void updateSubNode()
     {
-        textContaine.clearElement();
-        if (inputText.length() == 0) 
+        subNode.clearElement();
+        subNode.addElement(subElements[state.getCode()]);   // 背景层
+        if (inputText.length() > 0)
+        {
+            subNode.addElement(new TextElement(new Rectangle2D.Double(0, 0, 200, 20), 2, inputText));
+        }
+    }
+    //----------------------------------state--------------------------------
+    @Override 
+    protected void changeState(MouseAction event)
+    {
+        if (state == ButtonState.FOCUSED)
             return;
-        textContaine.addElement(new TextElement(new Rectangle2D.Double(0, 0, 200, 20), 0, inputText));
+        ButtonState Laststate = state;
+        switch (event.action())
+        {
+            case MouseActionType.LPRESS:
+                setState(ButtonState.PRESSED);
+                break;
+            case MouseActionType.ENTER:
+                setState(ButtonState.HOVERED);
+                break;
+            case MouseActionType.LRELEASE:
+                setState(ButtonState.HOVERED);
+                break;
+            case MouseActionType.EXIT:
+                setState(ButtonState.NORMAL);
+                break;
+            default:
+                setState(ButtonState.NORMAL);
+                break;
+        }
+        if(Laststate != state)
+        {
+            subDirty = true;
+        }
+        return;
     }
 }

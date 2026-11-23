@@ -17,6 +17,10 @@ public class Node
     {
         elements.clear();
     }
+    public void removeElement(Element element)
+    {
+        elements.remove(element);
+    }
     //--------------------------------Node--------------------------------
     private List<Node> children = new ArrayList<>();
     private Node parent = null;
@@ -279,9 +283,14 @@ public class Node
                 g2.setComposite(java.awt.AlphaComposite.
                     getInstance(java.awt.AlphaComposite.SRC_OVER, (float) alphaRate));
             }
+            if (needPaintWithClip) // 裁剪到自身矩形: 溢出内容(Ripple 等)不画出边界
+            {
+                g2.clip(new java.awt.geom.Rectangle2D.Double(0, 0, size.x(), size.y()));
+            }
             for (Element element : elements)
             {
-                element.paintSelf(g2);
+                if (element != null)
+                    element.paintSelf(g2);
             }
             for (Node child : children) 
             {

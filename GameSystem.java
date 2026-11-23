@@ -2,6 +2,7 @@ import java.awt.geom.Ellipse2D;
 
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
+import java.awt.geom.Rectangle2D;
 public class GameSystem 
 {
     private Node root;
@@ -17,6 +18,17 @@ public class GameSystem
     public static GameSystem getInstance()
     {
         return gameSystem;
+    }
+    private Node buildPiece(String glyph, boolean red, Pair position)
+    {
+        double d = 52;                       // 半径 26 的直径,对应 Theme 里的棋子规格
+        Node piece = new Node();
+        piece.setSize(new Pair(d, d)).setPosition(position);
+        piece.setNeedCheckWithShape(true);   // 命中走圆形,不抢方格外空白
+        piece.addElement(new Element(new Ellipse2D.Double(2, 4, d, d), 7));           // 影
+        piece.addElement(new Element(new Ellipse2D.Double(0, 0, d, d), red ? 5 : 6));  // 面
+        piece.addElement(new TextElement(new Rectangle2D.Double(0, 0, d, d), 4, glyph));// 字
+        return piece;
     }
     private void buildScene()
     {
@@ -59,20 +71,24 @@ public class GameSystem
         root.addChildren(textBox);
         textBox.setSize(new Pair(200, 20));
         textBox.setPosition(new Pair(150, 210)); // 根方块(0..200)下方，canvas 500×400 内
-        textBox.addReacton(action->
-        {
-            if (action.action() == MouseActionType.LPRESS)
-            {
-                textBox.attachToRouter();
-            }
-        });
+        // textBox.addReacton(action->
+        // {
+        //     if (action.action() == MouseActionType.LPRESS)
+        //     {
+        //         textBox.attachToRouter();
+        //     }
+        // });
         textBox.setSubElement
         (
             new Element(new Rectangle(0, 0, 200, 20), 1), // NORMAL 蓝
             new Element(new Rectangle(0, 0, 200, 20), 3), // PRESSED 绿
-            new Element(new Rectangle(0, 0, 200, 20), 3)  // HOVERED 绿
+            new Element(new Rectangle(0, 0, 200, 20), 3), // HOVERED 绿
+            new Element(new Rectangle(0, 0, 200, 20), 0),  // DISABLED 红
+            new Element(new Rectangle(0, 0, 200, 20), 0)  // FOCUSED 红
         );
         textBox.attachToRouter();
+        root.addChildren(buildPiece("帥", true,  new Pair(240, 60)));
+        root.addChildren(buildPiece("將", false, new Pair(310, 60)));
     }
     public void update()
     {
