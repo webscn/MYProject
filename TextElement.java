@@ -13,7 +13,7 @@ public class TextElement extends Element
     //--------------------------------paint--------------------------------
     @Override public void paintSelf(Graphics2D g)
     {
-        super.paintSelf(g);                    // 先填矩形底色(基类自带 create/dispose, 不污染 g)
+        // super.paintSelf(g);                    // 先填矩形底色(基类自带 create/dispose, 不污染 g)
         Graphics2D g2 = (Graphics2D) g.create();
         try
         {

@@ -6,4 +6,5 @@ public interface Inputable
     public void addKeyReaction(Consumer<Character> reaction);
     public void applyKeyAction(Character key);
     public void attachToRouter();
+    public void detachFromRouter();
 }

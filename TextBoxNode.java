@@ -27,7 +27,11 @@ public final class TextBoxNode extends Button implements Inputable
     //---------------------------------implements Input--------------------------------
     public void attachToRouter()
     {
-        Router.addKeyBoardListener(this);
+        Router.setKeyBoardListener(this);
+    }
+    public void detachFromRouter()
+    {
+        Router.setKeyBoardListener(null);
     }
     private Node textContaine = new Node();
     private String inputText = ""; public String getInputText() { return inputText; }
@@ -40,6 +44,8 @@ public final class TextBoxNode extends Button implements Inputable
             }
             else if(key == '\b')
             {
+                if(inputText.length() == 0)
+                    return;
                 inputText = inputText.substring(0, inputText.length() - 1);
                 updateShownInput();
             }
@@ -50,9 +56,9 @@ public final class TextBoxNode extends Button implements Inputable
         }
     private void updateShownInput()
     {
+        textContaine.clearElement();
         if (inputText.length() == 0) 
             return;
-        textContaine.clearElement();
-        // textContaine.addElement(new TextElement(Rectangle2D.Double(0, 0, 200, 20), 0, inputText, ))//TODO: 2026/9/18 帮我填下参数
+        textContaine.addElement(new TextElement(new Rectangle2D.Double(0, 0, 200, 20), 0, inputText));
     }
 }

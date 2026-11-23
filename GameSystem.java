@@ -1,7 +1,5 @@
 import java.awt.geom.Ellipse2D;
 
-import javax.swing.JFrame;
-
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 public class GameSystem 
@@ -10,6 +8,7 @@ public class GameSystem
     private Node branch;
     private Node leaf;
     private Button button;
+    private TextBoxNode textBox;
     private GameSystem()
     {
         buildScene();
@@ -56,6 +55,24 @@ public class GameSystem
                 leaf.addAnimation(new MoveTo(leaf, 40, new Pair(10, 10)));
             }
         });
+        textBox = new TextBoxNode();
+        root.addChildren(textBox);
+        textBox.setSize(new Pair(200, 20));
+        textBox.setPosition(new Pair(150, 210)); // 根方块(0..200)下方，canvas 500×400 内
+        textBox.addReacton(action->
+        {
+            if (action.action() == MouseActionType.LPRESS)
+            {
+                textBox.attachToRouter();
+            }
+        });
+        textBox.setSubElement
+        (
+            new Element(new Rectangle(0, 0, 200, 20), 1), // NORMAL 蓝
+            new Element(new Rectangle(0, 0, 200, 20), 3), // PRESSED 绿
+            new Element(new Rectangle(0, 0, 200, 20), 3)  // HOVERED 绿
+        );
+        textBox.attachToRouter();
     }
     public void update()
     {

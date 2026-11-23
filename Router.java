@@ -1,5 +1,3 @@
-import java.util.ArrayList;
-import java.util.List;
 public class Router 
 {
     private static Router router = null;
@@ -16,13 +14,25 @@ public class Router
         return router;
     }
     //--------------------------------MouseRouter--------------------------------
-    private GameSystem gameSystem = GameSystem.getInstance();
     private Node.HitInfo lastHitInfo = null;
     public void routeMouseAction(MouseAction mouseAction)
     {
         MouseActionType mouseActionType = mouseAction.action();
 
-        Node.HitInfo hitInfo = gameSystem.getRoot().clickedNode(new Pair(mouseAction.x(), mouseAction.y()));
+        Node.HitInfo hitInfo = GameSystem.getInstance().getRoot().clickedNode(new Pair(mouseAction.x(), mouseAction.y()));
+
+        if (mouseActionType == MouseActionType.LPRESS)
+        {
+            if (hitInfo != null)
+            {
+                System.out.println(hitInfo.target().getClass());
+            }
+            if(hitInfo == null || hitInfo.target() != keyBoardListener)
+            {
+                keyBoardListener = null;
+                System.out.println("KeyRouter: cancle key listener");
+            }
+        }
         
         if (mouseActionType == MouseActionType.NONE)
         {
@@ -51,24 +61,17 @@ public class Router
         return;
     }
     //--------------------------------KeyRouter--------------------------------
-    private Inputable keyBoardListeners = null;
-        public static void set(Inputable listener) // static method, can be called without an instance of the class
+    private Inputable keyBoardListener = null;
+        public static void setKeyBoardListener(Inputable listener) // static method, can be called without an instance of the class
         {
-            if (router == null)
-                return;
-            Router.router.keyBoardListeners = listener;
-        }
-        public static void removeKeyBoardListener()
-        {
-            if (router == null)
-                return;
-            Router.router.keyBoardListeners = null;
+            getInstance().keyBoardListener = listener;
+            System.out.println("KeyRouter: setKeyBoardListener");
         }
     public void routeKeyAction(char pressedKey)
     {
-        if (keyBoardListeners != null)
+        if (keyBoardListener != null)
         {
-            keyBoardListeners.inputKey(pressedKey);
+            keyBoardListener.inputKey(pressedKey);
         }
     }
 }

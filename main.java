@@ -23,6 +23,8 @@ public class main
                     }
                 };
                 MouseTracker.initialMouseTracker(canvas);
+                KeyTracker.initialKeyTracker(canvas);
+                canvas.setFocusable(true); //让canvas获得焦点，否则无法响应鼠标事件
                 canvas.setBackground(Color.WHITE);
                 frame.add(canvas);
                 frame.setVisible(true);
