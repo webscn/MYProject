@@ -1,8 +1,8 @@
 import java.util.function.Consumer;
 public interface Inputable 
 {
-    public void inputKey(int key);
+    public void inputKey(Character key);
     public String getInputText();
-    public void addKeyReaction(Consumer<Integer> reaction);
-    public void applyKeyAction(Integer key);
+    public void addKeyReaction(Consumer<Character> reaction);
+    public void applyKeyAction(Character key);
 }

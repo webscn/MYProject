@@ -1,16 +1,16 @@
-public class MouseRouter 
+public class Router 
 {
-    private static MouseRouter mouseRouter = null;
-    private MouseRouter()
+    private static Router mouseRouter = null;
+    private Router()
     {
     }
-    public static MouseRouter getInstance()
+    public static Router getInstance()
     {
         if (mouseRouter != null)
         {
             return mouseRouter;
         }
-        mouseRouter = new MouseRouter();
+        mouseRouter = new Router();
         return mouseRouter;
     }
     

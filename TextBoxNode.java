@@ -12,14 +12,14 @@ public final class TextBoxNode extends Button implements Inputable
     }
 
     //--------------------------------implements EventListener--------------------------------
-    List<Consumer<Integer>> enterReaction = new ArrayList<>();
-        public void addKeyReaction(Consumer<Integer> key)
+    List<Consumer<Character>> enterReaction = new ArrayList<>();
+        public void addKeyReaction(Consumer<Character> key)
         {
             enterReaction.add(key);
         }
-        public void applyKeyAction(Integer key)
+        public void applyKeyAction(Character key)
         {
-            for (Consumer<Integer> reaction : enterReaction)
+            for (Consumer<Character> reaction : enterReaction)
             {
                 reaction.accept(key);
             }
@@ -27,24 +27,23 @@ public final class TextBoxNode extends Button implements Inputable
     //---------------------------------implements Input--------------------------------
     private Node textContaine = new Node();
     private String inputText = ""; public String getInputText() { return inputText; }
-        public void inputKey(int key)
+        public void inputKey(Character key)
         {
-            if(KeyEvent.VK_A <= key || key <= KeyEvent.VK_Z)
+            if(!Character.isISOControl(key))
             {
                 inputText += (char)key;
                 updateShownInput();
             }
-            else if(key == KeyEvent.VK_BACK_SPACE)
+            else if(key == '\b')
             {
                 inputText = inputText.substring(0, inputText.length() - 1);
                 updateShownInput();
             }
-            else if(key == KeyEvent.VK_ENTER)
+            else if(key == '\n')
             {
-                // TODO: 2021/12/29
+                applyKeyAction('\n');
             }
         }
-
     private void updateShownInput()
     {
         if (inputText.length() == 0) 
