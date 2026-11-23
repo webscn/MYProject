@@ -5,4 +5,5 @@ public interface Inputable
     public String getInputText();
     public void addKeyReaction(Consumer<Character> reaction);
     public void applyKeyAction(Character key);
+    public void attachToRouter();
 }

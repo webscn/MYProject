@@ -25,6 +25,10 @@ public final class TextBoxNode extends Button implements Inputable
             }
         }
     //---------------------------------implements Input--------------------------------
+    public void attachToRouter()
+    {
+        Router.addKeyBoardListener(this);
+    }
     private Node textContaine = new Node();
     private String inputText = ""; public String getInputText() { return inputText; }
         public void inputKey(Character key)

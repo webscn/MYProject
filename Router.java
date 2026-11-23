@@ -1,42 +1,74 @@
+import java.util.ArrayList;
+import java.util.List;
 public class Router 
 {
-    private static Router mouseRouter = null;
+    private static Router router = null;
     private Router()
     {
     }
     public static Router getInstance()
     {
-        if (mouseRouter != null)
+        if (router != null)
         {
-            return mouseRouter;
+            return router;
         }
-        mouseRouter = new Router();
-        return mouseRouter;
+        router = new Router();
+        return router;
     }
-    
-    private Clickable hovered = null;   // 成员字段, 跨调用保持
-    public void RouteMouseAction(MouseAction mouseAction)
+    //--------------------------------MouseRouter--------------------------------
+    private GameSystem gameSystem = GameSystem.getInstance();
+    private Node.HitInfo lastHitInfo = null;
+    public void routeMouseAction(MouseAction mouseAction)
     {
         MouseActionType mouseActionType = mouseAction.action();
-        Node.HitInfo hitInfo = GameSystem.getInstance().getRoot()
-            .clickedNode(new Pair(mouseAction.x(), mouseAction.y()));
-        Clickable presentHovered = hitInfo == null ? null : hitInfo.target();
 
-        // 移动: 把命中变化翻译成 ENTER / EXIT, 各发给正确的对象
+        Node.HitInfo hitInfo = gameSystem.getRoot().clickedNode(new Pair(mouseAction.x(), mouseAction.y()));
+        
         if (mouseActionType == MouseActionType.NONE)
         {
-            if (presentHovered == hovered) return;
-            if (hovered != null)
-                hovered.applyReaction(new MouseAction(MouseActionType.EXIT, mouseAction.position()));
-            if (presentHovered != null)
-                presentHovered.applyReaction(new MouseAction(MouseActionType.ENTER, mouseAction.position()));
-            hovered = presentHovered;          // ← 你漏掉的关键行
-            return;
+            if (lastHitInfo == null)
+            {
+                if (hitInfo != null)
+                {
+                    hitInfo.target().applyReaction(new MouseAction (MouseActionType.ENTER, hitInfo.point ()));
+                }
+            }
+            else if (hitInfo == null)
+            {
+                lastHitInfo.target().applyReaction(new MouseAction (MouseActionType.EXIT, lastHitInfo.point ()));
+            }
+            else if (hitInfo.target() != lastHitInfo.target())
+            {
+                lastHitInfo.target().applyReaction(new MouseAction (MouseActionType.EXIT, lastHitInfo.point ()));
+                hitInfo.    target().applyReaction(new MouseAction (MouseActionType.ENTER, hitInfo.point ()   ));
+            }
         }
-
-        // 点击类事件: 发给当前命中节点, 点空白安全忽略
-        if (hitInfo == null) return;
-        hitInfo.target().applyReaction(new MouseAction(mouseActionType, mouseAction.position()));
+        else if (hitInfo != null)
+        {
+            hitInfo.target().applyReaction(new MouseAction(mouseActionType, hitInfo.point()));
+        }
+        lastHitInfo = hitInfo;
+        return;
     }
-
+    //--------------------------------KeyRouter--------------------------------
+    private Inputable keyBoardListeners = null;
+        public static void set(Inputable listener) // static method, can be called without an instance of the class
+        {
+            if (router == null)
+                return;
+            Router.router.keyBoardListeners = listener;
+        }
+        public static void removeKeyBoardListener()
+        {
+            if (router == null)
+                return;
+            Router.router.keyBoardListeners = null;
+        }
+    public void routeKeyAction(char pressedKey)
+    {
+        if (keyBoardListeners != null)
+        {
+            keyBoardListeners.inputKey(pressedKey);
+        }
+    }
 }

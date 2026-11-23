@@ -3,7 +3,7 @@ import java.awt.event.MouseEvent;
 import javax.swing.JComponent;
 public class MouseTracker extends MouseAdapter
 {
-    private MouseRouter mouseRouter = MouseRouter.getInstance();
+    private Router router = Router.getInstance();
     private static MouseTracker mouseTracker = null;
     private MouseTracker(JComponent canvas)
     {
@@ -17,6 +17,14 @@ public class MouseTracker extends MouseAdapter
             return mouseTracker;
         }
         mouseTracker = new MouseTracker(canvas);
+        return mouseTracker;
+    }
+    public static MouseTracker getInstance()
+    {
+        if (mouseTracker == null)
+        {
+            return null;
+        }
         return mouseTracker;
     }
     //--------------------------------MouseListener--------------------------------
@@ -52,6 +60,6 @@ public class MouseTracker extends MouseAdapter
     //--------------------------------update--------------------------------
     private void updatePosition(MouseEvent e, MouseActionType type)
     {
-        mouseRouter.RouteMouseAction(new MouseAction(type, new Pair(e.getX(), e.getY())));
+        router.routeMouseAction(new MouseAction(type, new Pair(e.getX(), e.getY())));
     }
 }

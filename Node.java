@@ -88,6 +88,12 @@ public class Node
         }
     public final record HitInfo(Clickable target, Pair point) 
     {
+        public static boolean isTargetSame(HitInfo a, HitInfo b)
+        {
+            if (a == null && b == null) return true;
+            if (a.target == b.target) return true;
+            return false;
+        }
     }
     public HitInfo clickedNode(Pair point)
     {
