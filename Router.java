@@ -13,6 +13,8 @@ public class Router
         router = new Router();
         return router;
     }
+    //--------------------------------Ovrral--------------------------------
+    private Node focusedNode = null;
     //--------------------------------MouseRouter--------------------------------
     private Node.HitInfo lastHitInfo = null;
     public void routeMouseAction(MouseAction mouseAction)
@@ -61,11 +63,12 @@ public class Router
         {
             presentInputable = inputable;
         }
-        if (presentInputable != keyBoardListener) // 两边都可能为 null，同引用跳过
+        Inputable focusedInputable = focusedNode instanceof Inputable input ? input : null; // 没聚焦时为 null, 不拦截
+        if (presentInputable != focusedInputable) // 两边都可能为 null，同引用跳过
         {
-            if (keyBoardListener != null)
+            if (focusedInputable != null)
             {
-                keyBoardListener.detachFromRouter();
+                focusedInputable.detachFromRouter();
             }
             if (presentInputable != null)
             {
@@ -73,17 +76,21 @@ public class Router
             }
         }
     }
-    private Inputable keyBoardListener = null;
-        public static void setKeyBoardListener(Inputable listener) // static method, can be called without an instance of the class
+        public static void setKeyBoardListener(Node listener) // static method, can be called without an instance of the class
         {
-            getInstance().keyBoardListener = listener;
-            System.out.println("KeyRouter: setKeyBoardListener");
+            if (listener != null && !(listener instanceof Inputable)) // null=清焦是合法操作, 只拦非 Inputable
+                return;
+            getInstance().focusedNode = listener;
+            if (listener != null)
+            {
+                System.out.println("KeyRouter: setKeyBoardListener");
+            }
+            return;
         }
     public void routeKeyAction(char pressedKey)
     {
-        if (keyBoardListener != null)
-        {
-            keyBoardListener.inputKey(pressedKey);
-        }
+        if (!(focusedNode instanceof Inputable focusedInputable))
+            return;
+        focusedInputable.inputKey(pressedKey);
     }
 }

@@ -1,6 +1,10 @@
 import java.util.ArrayList;
 import java.util.List;
 import java.awt.Graphics2D;
+import java.awt.Shape;
+import java.awt.geom.Area;
+import java.awt.geom.Rectangle2D;
+import java.awt.RenderingHints;
 public class Node 
 {
     public Node()
@@ -24,25 +28,31 @@ public class Node
     //--------------------------------Node--------------------------------
     private List<Node> children = new ArrayList<>();
     private Node parent = null;
-    private void setParent(Node parent)
-    {
-        this.parent = parent;
-    }
-    public Node addChildren(Node child)
-    {
-        child.setParent(this);
-        children.add(child);
-        return this;
-    }
-    public Node clearChildren()
-    {
-        for (Node child : children) 
+        private void setParent(Node parent)
+        {
+            this.parent = parent;
+        }
+        public Node addChildren(Node child)
+        {
+            child.setParent(this);
+            children.add(child);
+            return this;
+        }
+        public Node clearChildren()
+        {
+            for (Node child : children) 
+            {
+                child.setParent(null);
+            }
+            children.clear();
+            return this;
+        }
+        public Node removeChildren(Node child)
         {
             child.setParent(null);
+            children.remove(child);
+            return this;
         }
-        children.clear();
-        return this;
-    }
     //-------------------------------Bound--------------------------------
     protected record BoundPair(Pair min, Pair max){}
     protected BoundPair bound; 
@@ -152,41 +162,63 @@ public class Node
         return false;
     }
     //--------------------------------animation--------------------------------
-    private List<Animation> animations = new ArrayList<>(); 
+    protected Animator animator = new Animator();
         public Node addAnimation(Animation animation)
         {
-            animations.add(animation);
+            animator.addAnimation(animation);
             return this;
         }
-        public void removeAnimation(Animation animation)
+        public void removeAnimation(Class<?> classType)
         {
-            animation.setFinished();//delete Target animation
-            return;
+            animator.removeAnimations(classType);
         }
-        public void removeAnimationType(Class<? extends Animation> animation)
+        public void clearAnimations()
         {
-            for(int i = animations.size() - 1; i >= 0; --i)
-            {
-                if(animations.get(i).getClass() == animation)
-                {
-                    animations.get(i).setFinished();
-                }
-            }
-            return;
+            animator.clearAnimations();
         }
-        public void replaceAnimation(Animation oldAnimation, Animation newAnimation) 
+        protected void updateAnimations()
         {
-            for (int i = 0; i < animations.size(); i++)
-            {
-                if (animations.get(i) == oldAnimation) 
-                {
-                    oldAnimation.setFinished();
-                    addAnimation(newAnimation);
-                    return;
-                }
-            }
-            return;
+            animator.updateAnimations();
         }
+        protected void overlayAnimations(Graphics2D g)
+        {
+            animator.overlayAnimations(g);
+        }
+    // private List<Animation> animations = new ArrayList<>(); 
+    //     public Node addAnimation(Animation animation)
+    //     {
+    //         animations.add(animation);
+    //         return this;
+    //     }
+    //     public void removeAnimation(Animation animation)
+    //     {
+    //         animation.setFinished();//delete Target animation
+    //         return;
+    //     }
+    //     public void removeAnimationType(Class<? extends Animation> animation)
+    //     {
+    //         for(int i = animations.size() - 1; i >= 0; --i)
+    //         {
+    //             if(animations.get(i).getClass() == animation)
+    //             {
+    //                 animations.get(i).onCancle();
+    //             }
+    //         }
+    //         return;
+    //     }
+    //     public void replaceAnimation(Animation oldAnimation, Animation newAnimation) 
+    //     {
+    //         for (int i = 0; i < animations.size(); i++)
+    //         {
+    //             if (animations.get(i) == oldAnimation) 
+    //             {
+    //                 oldAnimation.setFinished();
+    //                 addAnimation(newAnimation);
+    //                 return;
+    //             }
+    //         }
+    //         return;
+        
     //--------------------------------Param--------------------------------
     protected  Pair size = new Pair(200, 200);
         public Node setSize(Pair size)
@@ -220,7 +252,7 @@ public class Node
     protected Pair scale = new Pair(1, 1);
         public Node setScale(Pair scale)
         {
-            if (scale.x() <= 0 || scale.y() <= 0) // 零会让命中测试除零，负会让 bound 折叠反号（镜像另做 feature）
+            if (scale.x() <= 0 || scale.y() <= 0)
             {
                 return this;
             }
@@ -235,7 +267,7 @@ public class Node
     protected Pair position = new Pair(0, 0);
         public Node setPosition(Pair position)
         {
-            this.position = position; // 路线 B：负坐标合法，父框适应子框，不再拦溢出
+            this.position = position;
             setBoundDirty();
             return this;
         }
@@ -247,17 +279,7 @@ public class Node
     //--------------------------------update--------------------------------
     public void update()
     {
-        for(int i = animations.size() - 1; i >= 0; --i)
-        {
-            if(animations.get(i).finished)
-            {
-                animations.remove(i);
-            }
-            else
-            {
-                animations.get(i).update();
-            }
-        }
+        updateAnimations();
         for(Node child : children)
         {
             child.update();
@@ -270,23 +292,57 @@ public class Node
             needPaintWithClip = b;
             return this;
         }
+    private Shape clip = null;public Shape getClip() { return clip; }
+        public Node setClip()
+        {
+            if (elements.isEmpty())
+            {
+                clip = new Rectangle2D.Double(0, 0, size.x(), size.y());
+                return this;
+            }
+            Area area = null;
+            for (Element element : elements)
+            {
+                Area next = new Area(element.getShape());
+                if (area == null)
+                {
+                    area = next;
+                }
+                else
+                {
+                    area.intersect(next);
+                }
+            }
+            clip = area;
+            return this;
+        }
+        public Node setClip(Shape clip)
+        {
+            this.clip = clip;
+            return this;
+        }
     public void paint(Graphics2D g)
     {
         Graphics2D g2 = (Graphics2D) g.create();
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
+                    RenderingHints.VALUE_ANTIALIAS_ON);
+        g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,
+                    RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         try 
         {
             g2.translate(position.x(), position.y());
             g2.scale(scale.x(), scale.y());
-
             if (alphaRate < 1.0)
             {
                 g2.setComposite(java.awt.AlphaComposite.
                     getInstance(java.awt.AlphaComposite.SRC_OVER, (float) alphaRate));
             }
+
             if (needPaintWithClip) // 裁剪到自身矩形: 溢出内容(Ripple 等)不画出边界
             {
-                g2.clip(new java.awt.geom.Rectangle2D.Double(0, 0, size.x(), size.y()));
+                g2.clip(clip);
             }
+            
             for (Element element : elements)
             {
                 if (element != null)
@@ -296,6 +352,7 @@ public class Node
             {
                 child.paint(g2);
             }
+            overlayAnimations(g2); 
         } 
         finally 
         {

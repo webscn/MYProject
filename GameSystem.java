@@ -47,6 +47,8 @@ public class GameSystem
         root.addChildren(button);
         button.setSize(new Pair(60, 30));
         button.setPosition(new Pair(120, 150));
+        button.setNeedPaintWithClip(true); // 涟漪裁剪: overlay 画在其后被自动裁进按钮矩形
+        button.setClip();                  // clip 为 null 时 g2.clip(null) 是 NPE; button 自身无元素 → 走 0..size 矩形兜底
         button.setSubElement
         (
             new Element(new Rectangle(0, 0, 60, 30), 1), // NORMAL 红
@@ -55,29 +57,25 @@ public class GameSystem
         );
         button.addReacton(action ->
         {
-            System.out.println(action);
             if (action.action() == MouseActionType.LPRESS)
             {
-                leaf.removeAnimationType(MoveTo.class);
-                leaf.addAnimation(new MoveTo(leaf, 40, new Pair(40, 10)));
+                leaf.removeAnimation(PairTween.class); // 类型化清理: 只清移动, 不殃及涟漪
+                leaf.addAnimation(new PairTween(leaf::getPosition, leaf::setPosition, new Pair(40, 10), 40));
+                button.removeAnimation(RippleOverlay.class); // 先清后加: 连点不叠涟漪
+                Pair center = action.position().sub(button.getPosition()); // 父空间点 → 按钮局部空间
+                //TODO 根据中心点和按钮节点宽高计算适当的目标半径, 
+                button.addAnimation(new RippleOverlay(() -> 0, center, 60, 30, 5)); // from=0, toRadium=60
             }
             else if (action.action() == MouseActionType.LRELEASE)
             {
-                leaf.removeAnimationType(MoveTo.class);
-                leaf.addAnimation(new MoveTo(leaf, 40, new Pair(10, 10)));
+                leaf.removeAnimation(PairTween.class);
+                leaf.addAnimation(new PairTween(leaf::getPosition, leaf::setPosition, new Pair(10, 10), 40));
             }
         });
         textBox = new TextBoxNode();
         root.addChildren(textBox);
         textBox.setSize(new Pair(200, 20));
         textBox.setPosition(new Pair(150, 210)); // 根方块(0..200)下方，canvas 500×400 内
-        // textBox.addReacton(action->
-        // {
-        //     if (action.action() == MouseActionType.LPRESS)
-        //     {
-        //         textBox.attachToRouter();
-        //     }
-        // });
         textBox.setSubElement
         (
             new Element(new Rectangle(0, 0, 200, 20), 1), // NORMAL 蓝
@@ -92,10 +90,6 @@ public class GameSystem
     }
     public void update()
     {
-        // double t = System.currentTimeMillis() / 1000.0;
-        // double s = 1.0 + 0.5 * Math.sin(t);
-        // root.setScale(new Pair(s, s));
-        // branch.setPositon(new Pair(50 + 40 * Math.sin(t), 50 + 40 * Math.cos(t)));
         root.update();
     }
     public void paint(Graphics2D g)
