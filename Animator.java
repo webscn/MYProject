@@ -28,16 +28,17 @@ public final class Animator
             for (Animation animation : animationsList) 
                 animation.overlay(g);
     }
-    public void removeAnimations(Class<?> type) 
+    public void removeAnimations(Class<?> type)
     {
         List<Animation> bucket = active.remove(type);
-        if (bucket != null) 
+        if (bucket != null)
             for (Animation a : bucket) a.dispose();
     }
     public void clearAnimations() 
     {
         for (List<Animation> bucket : active.values())
-            for (Animation a : bucket) a.dispose();
+            for (Animation a : bucket) 
+                a.dispose();
         active.clear();
     }
 }

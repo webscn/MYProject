@@ -2,7 +2,6 @@ import javax.swing.*;
 import java.awt.event.*;
 public class KeyTracker extends KeyAdapter
 {
-    Router router = Router.getInstance();
     private static KeyTracker keyTracker = null;
     private KeyTracker(JComponent jComponent)
     {
@@ -28,7 +27,7 @@ public class KeyTracker extends KeyAdapter
     @Override public void keyTyped(KeyEvent key)
     {
         
-        router.routeKeyAction(key.getKeyChar());
+        Router.getInstance().routeKeyAction(key.getKeyChar());
     }
     
 }

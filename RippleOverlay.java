@@ -24,7 +24,7 @@ public final class RippleOverlay implements Animation
         this.easing = new Easing(Easing.EASE_OUT_QUAD);
     }
     /** Function: 换缓动曲线
-     *  <p>Caller: 调用点链式 */
+     *  <p>Caller: 调用点链式 */    
     public Animation by(Easing.EasingFunction function)
     {
         easing = new Easing(function);
@@ -42,11 +42,7 @@ public final class RippleOverlay implements Animation
         else
             presentFrame++;
     }
-    /** Function: 无宿主资源, 空
-     *  <p>Caller: Animator 摘除时 */
     public void dispose() {}
-    /** Function: 画涟漪圆
-     *  <p>Caller: Node.paint 的 animator.overlay(g2) */
     public void overlay(Graphics2D g)
     {
         double r = from + (to - from) * easing.ease(t);

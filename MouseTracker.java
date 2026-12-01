@@ -3,7 +3,6 @@ import java.awt.event.MouseEvent;
 import javax.swing.JComponent;
 public class MouseTracker extends MouseAdapter
 {
-    private Router router = Router.getInstance();
     private static MouseTracker mouseTracker = null;
     private MouseTracker(JComponent canvas)
     {
@@ -53,6 +52,11 @@ public class MouseTracker extends MouseAdapter
         }
     }
     @Override
+    public void mouseDragged(MouseEvent e)
+    {
+        updatePosition(e, MouseActionType.NONE); // 按住期间 AWT 把移动变成 MOUSE_DRAGGED, mouseMoved 不再触发; 不接这条, 按住时 EXIT/悬停全断
+    }
+    @Override
     public void mouseMoved(MouseEvent e)
     {
         updatePosition(e, MouseActionType.NONE);
@@ -60,6 +64,6 @@ public class MouseTracker extends MouseAdapter
     //--------------------------------update--------------------------------
     private void updatePosition(MouseEvent e, MouseActionType type)
     {
-        router.routeMouseAction(new MouseAction(type, new Pair(e.getX(), e.getY())));
+        Router.getInstance().routeMouseAction(new MouseAction(type, new Pair(e.getX(), e.getY())));
     }
 }

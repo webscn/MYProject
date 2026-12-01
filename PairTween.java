@@ -6,19 +6,19 @@ public class PairTween implements Animation
     private final Pair from, to;
     private final long totalFrame;
     private long presentFrame;
-    private final Easing easing;
+    private Easing easing = new Easing(Easing.LINEAR); // 默认线性, by() 换
     private boolean done; public boolean done(){return done; }
-    public PairTween(Supplier<Pair> getter, Consumer<Pair> setter, Pair to, long totalFrame) 
+    public PairTween(Supplier<Pair> getter, Consumer<Pair> setter, Pair to, long totalFrame)
     {
         this.setter = setter;
         this.from = getter.get();
         this.to = to;
         this.presentFrame = 0;
         this.totalFrame = Math.max(1, totalFrame);
-        this.easing = new Easing(Easing.LINEAR);
     }
     public Animation by(Easing.EasingFunction EasingFunction)
     {
+        easing = new Easing(EasingFunction); // 修复哑桩: 真正存下缓动函数
         return this;
     }
     public void tick() 

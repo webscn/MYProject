@@ -1,34 +1,32 @@
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
-import java.awt.geom.Rectangle2D;
-public class TextElement extends Element
+public class TextElement implements Element
 {
-    public TextElement(Rectangle2D rect, int paintKey, String text)
+    private final TextShape shape; public TextShape getShape(){return shape;}
+    private final int paintKey;
+    public TextElement(TextShape shape, int paintKey)
     {
-        super(rect, paintKey);
-        this.text = text;
+        this.shape = shape;
+        this.paintKey = paintKey;
     }
-    //--------------------------------text--------------------------------
-    private final String text;  public String   getText(){return text;}
     //--------------------------------paint--------------------------------
-    @Override public void paintSelf(Graphics2D g)
+    public void paintSelf(Graphics2D g)
     {
-        // super.paintSelf(g);                    // 先填矩形底色(基类自带 create/dispose, 不污染 g)
         Graphics2D g2 = (Graphics2D) g.create();
         try
         {
             g2.setFont(Theme.getFont(paintKey));
             g2.setPaint(Theme.getPaint(paintKey));
-            FontMetrics fm = g2.getFontMetrics();
-            Rectangle2D box = getShape().getBounds2D();
-            double x = box.getCenterX() - fm.stringWidth(text) / 2.0;
-            double y = box.getCenterY() + (fm.getAscent() - fm.getDescent()) / 2.0;
-            g2.drawString(text, Math.round(x), Math.round(y));
+            FontMetrics fm = g2.getFontMetrics(); // 垂直方向恒按可见框居中; 横向看 leftAlign: 居中=锚点即字中心, 左对齐=锚点即字左缘
+            int x = (int) Math.round(shape.leftAlign()
+                ? shape.position().x()
+                : shape.position().x() - fm.stringWidth(shape.text()) / 2.0);
+            int y = (int) Math.round(shape.position().y() + (fm.getAscent() - fm.getDescent()) / 2.0);
+            g2.drawString(shape.text(), x, y);
         }
         finally
         {
             g2.dispose();
         }
     }
-
 }

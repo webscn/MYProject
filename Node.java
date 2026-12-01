@@ -38,6 +38,10 @@ public class Node
             children.add(child);
             return this;
         }
+        public List<Node> getChildren() // 只读用途: 进场淡入要按绘制序错峰, 不做结构修改
+        {
+            return children;
+        }
         public Node clearChildren()
         {
             for (Node child : children) 
@@ -109,42 +113,38 @@ public class Node
             return false;
         }
     }
-    public HitInfo clickedNode(Pair point)
+    /** Function: 收集这条射线命中的全部可点节点, 按绘制序(底→顶)排列, 末端=最上层=真正目标
+     *  <p>Caller: Router.routeMouseAction */
+    public List<HitInfo> clickedChain(Pair point)
     {
+        List<HitInfo> chain = new ArrayList<>();
+        collectClicked(point, chain);
+        return chain;
+    }
+    /** Function: 命中收集: 自身先入链(先画), 再按 children 顺序下潜(后画在后), 不 break
+     *  不 break 的理由: 棋盘是棋子的兄弟节点而非父节点, 中途 break 会让棋盘收不到鼠标位置
+     *  <p>Caller: clickedChain / 父节点 collectClicked */
+    protected void collectClicked(Pair point, List<HitInfo> chain)
+    {
+        if (!exists) // 隐身节点不可点: 漏这条=看不见却能触发反应
+        {
+            return;
+        }
         Pair local = new Pair((point.x() - position.x()) / scale.x(), (point.y() - position.y()) / scale.y());
         // 剪枝用子树 bound：自身 size 外但子树内的点（child 溢出/刺出）不会被误杀
-        if (local.x() < getBound().min().x())
+        if (local.x() < getBound().min().x() || local.y() < getBound().min().y()
+                || local.x() > getBound().max().x() || local.y() > getBound().max().y())
         {
-            return null;
+            return;
         }
-        if (local.y() < getBound().min().y())
+        if (this instanceof Clickable clickable && isContained(local)) // 非 Clickable 只当通道, 不占链位
         {
-            return null;
+            chain.add(new HitInfo(clickable, point)); // point 是父空间坐标
         }
-        if (local.x() > getBound().max().x())
+        for (int i = 0; i < children.size(); i++) // 正序 = 绘制序: 先画的先入链
         {
-            return null;
+            children.get(i).collectClicked(local, chain);
         }
-        if (local.y() > getBound().max().y())
-        {
-            return null;
-        }
-
-        if (this instanceof Clickable clickable && isContained(local)) // Clickable 命中即返回，children 不可达
-        {
-            return new HitInfo(clickable, point);
-        }
-        
-        HitInfo hitInfo = null;
-        for (int i = children.size() - 1; i >= 0; --i) // 倒序：后画的在上层，先测
-        {
-            hitInfo = children.get(i).clickedNode(local);
-            if (hitInfo != null)
-            {
-                break;
-            }
-        }
-        return hitInfo;
     }
     public boolean isContained(Pair point)
     {
@@ -154,7 +154,7 @@ public class Node
         }
         for (Element element : elements)
         {
-            if (element.getShape().contains(point.x(), point.y()))
+            if (element instanceof ShapeElement shapeElement && shapeElement.getShape().contains(point.x(), point.y())) // TextElement 无形状, 不参与命中
             {
                 return true;
             }
@@ -184,46 +184,11 @@ public class Node
         {
             animator.overlayAnimations(g);
         }
-    // private List<Animation> animations = new ArrayList<>(); 
-    //     public Node addAnimation(Animation animation)
-    //     {
-    //         animations.add(animation);
-    //         return this;
-    //     }
-    //     public void removeAnimation(Animation animation)
-    //     {
-    //         animation.setFinished();//delete Target animation
-    //         return;
-    //     }
-    //     public void removeAnimationType(Class<? extends Animation> animation)
-    //     {
-    //         for(int i = animations.size() - 1; i >= 0; --i)
-    //         {
-    //             if(animations.get(i).getClass() == animation)
-    //             {
-    //                 animations.get(i).onCancle();
-    //             }
-    //         }
-    //         return;
-    //     }
-    //     public void replaceAnimation(Animation oldAnimation, Animation newAnimation) 
-    //     {
-    //         for (int i = 0; i < animations.size(); i++)
-    //         {
-    //             if (animations.get(i) == oldAnimation) 
-    //             {
-    //                 oldAnimation.setFinished();
-    //                 addAnimation(newAnimation);
-    //                 return;
-    //             }
-    //         }
-    //         return;
-        
     //--------------------------------Param--------------------------------
     protected  Pair size = new Pair(200, 200);
         public Node setSize(Pair size)
         {
-            if (size.x() <= 0 || size.y() <= 0) // 零/负尺寸会让命中测试退化成空区间
+            if (size.x() < 0 || size.y() < 0) // 负尺寸非法; 0 合法(TextNode 纯文字节点命中框收成一点)
             {
                 return this;
             }
@@ -264,6 +229,74 @@ public class Node
         {
             return scale;
         }
+    protected Pair visualOffset = new Pair(0, 0); // 视觉通道-偏移: 特效动画写这里, 中性值 0, 逻辑看不见
+        public Pair getVisualOffset()
+        {
+            return visualOffset;
+        }
+        public Node setVisualOffset(Pair v)
+        {
+            visualOffset = v;
+            return this;
+        }
+    protected double visualScaleMul = 1; // 视觉通道-缩放乘数: 特效动画写这里, 中性值 1, 实际缩放 = scale×mul
+        public Node setVisualScaleMul(double m)
+        {
+            if (m <= 0) // 非正乘数造出奇异变换, 拒收
+            {
+                return this;
+            }
+            visualScaleMul = m;
+            return this;
+        }
+        public double getVisualScaleMul()
+        {
+            return visualScaleMul;
+        }
+    protected double visualAlphaMul = 1; // 视觉通道-透明度乘数: 特效动画写这里, 中性值 1, 实际透明度 = alphaRate×mul
+        public Node setVisualAlphaMul(double m)
+        {
+            if (m < 0) // 负乘数无意义, 拒收; 越界交给 paint 合成处钳
+            {
+                return this;
+            }
+            visualAlphaMul = m;
+            return this;
+        }
+        public double getVisualAlphaMul()
+        {
+            return visualAlphaMul;
+        }
+    /** Function: 视觉归真: 视觉通道打回中性(偏移 0 / 缩放 1 / 透明 1), 屏幕即刻回到真值
+     *  <p>Caller: 复位、打断补间后需要"当场对齐"的场合; 不碰真值, 不碰动画 */
+    public Node alignVisual()
+    {
+        visualOffset = new Pair(0, 0);
+        visualScaleMul = 1;
+        visualAlphaMul = 1;
+        return this;
+    }
+    /** Function: 视觉归真并递归子树: 棋子的字是子节点, 一起归位
+     *  <p>Caller: GameSystem.resetGame */
+    public Node alignVisualTree()
+    {
+        alignVisual();
+        for (Node child : children)
+        {
+            child.alignVisualTree();
+        }
+        return this;
+    }
+    protected Pair anchor = new Pair(0, 0); // 缩放锚点: 缩放绕该点进行, 默认 (0,0) 左上角语义不变
+        public Node setAnchor(Pair a)
+        {
+            anchor = a;
+            return this;
+        }
+        public Pair getAnchor()
+        {
+            return anchor;
+        }
     protected Pair position = new Pair(0, 0);
         public Node setPosition(Pair position)
         {
@@ -275,10 +308,23 @@ public class Node
         {
             return position;
         }
-    
+    protected boolean exists = true; // 节点存亡: false 时 paint/update 全跳, 点击命中直接 return null
+        public boolean getExist()
+        {
+            return exists;
+        }
+        public Node setExist(boolean exist)
+        {
+            this.exists = exist;
+            return this;
+        }
     //--------------------------------update--------------------------------
     public void update()
     {
+        if (!exists)
+        {
+            return;
+        }
         updateAnimations();
         for(Node child : children)
         {
@@ -303,7 +349,11 @@ public class Node
             Area area = null;
             for (Element element : elements)
             {
-                Area next = new Area(element.getShape());
+                if (!(element instanceof ShapeElement shapeElement)) // TextElement 无形状, 不参与交集
+                {
+                    continue;
+                }
+                Area next = new Area(shapeElement.getShape());
                 if (area == null)
                 {
                     area = next;
@@ -312,6 +362,11 @@ public class Node
                 {
                     area.intersect(next);
                 }
+            }
+            if (area == null) // 全是文字类元素时交集为空, 兜底成 0..size 矩形, 防 g2.clip(null) NPE
+            {
+                clip = new Rectangle2D.Double(0, 0, size.x(), size.y());
+                return this;
             }
             clip = area;
             return this;
@@ -323,6 +378,10 @@ public class Node
         }
     public void paint(Graphics2D g)
     {
+        if (!exists) // 子树一起消失, 不用逐个设
+        {
+            return;
+        }
         Graphics2D g2 = (Graphics2D) g.create();
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
                     RenderingHints.VALUE_ANTIALIAS_ON);
@@ -330,12 +389,15 @@ public class Node
                     RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         try 
         {
-            g2.translate(position.x(), position.y());
-            g2.scale(scale.x(), scale.y());
-            if (alphaRate < 1.0)
+            g2.translate(position.x() + visualOffset.x(), position.y() + visualOffset.y()); // 真值+视觉偏移: 特效动画只写视觉通道
+            g2.translate(anchor.x(), anchor.y()); // 缩放锚点夹心: 绕 anchor 缩放, 默认 (0,0) 语义不变
+            g2.scale(scale.x() * visualScaleMul, scale.y() * visualScaleMul); // 真值×视觉乘数
+            g2.translate(-anchor.x(), -anchor.y());
+            double alpha = Math.max(0, Math.min(1, alphaRate * visualAlphaMul)); // 真值×视觉乘数, 合成器拒收越界 alpha
+            if (alpha < 1.0)
             {
                 g2.setComposite(java.awt.AlphaComposite.
-                    getInstance(java.awt.AlphaComposite.SRC_OVER, (float) alphaRate));
+                    getInstance(java.awt.AlphaComposite.SRC_OVER, (float) alpha));
             }
 
             if (needPaintWithClip) // 裁剪到自身矩形: 溢出内容(Ripple 等)不画出边界

@@ -6,5 +6,5 @@ public interface Animation
     boolean done();
     void dispose();
     default void overlay(Graphics2D g){}
-    
+
 }

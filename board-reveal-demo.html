@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>棋盘径向揭示 demo</title>
+<style>
+  html,body{margin:0;height:100%;background:#0e1116;overflow:hidden}
+  canvas{display:block}
+  #ui{position:fixed;top:12px;left:12px;color:#d8c8a8;font:14px/1.6 sans-serif;user-select:none}
+  #ui button{background:#1d232e;color:#d8c8a8;border:1px solid #3a4356;border-radius:6px;padding:6px 14px;cursor:pointer}
+  #ui button:hover{border-color:#d8c8a8}
+</style>
+</head>
+<body>
+<div id="ui">
+  <button id="mode">模式: 真揭示(线只活在光圈)</button><br>
+  滚轮调半径, 移动鼠标看揭示
+</div>
+<canvas id="cv"></canvas>
+<script>
+// Java 移植对照:
+//   ctx.createRadialGradient  ≙  new RadialGradientPaint(圆心, R, float[]{0,1}, Color[]{实,透明})
+//   本函数整体                ≙  Animation.overlay(Graphics2D g), 挂 boardNode, done() 恒 false
+//   mouse                     ≙  Router.getLastHitInfo().point() − (PAD, PAD)
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+let W, H;
+function fit(){ W = cv.width = innerWidth; H = cv.height = innerHeight; }
+fit(); addEventListener('resize', fit);
+// ---- 棋盘参数 (Java 版对应 BoardNode 的 CELL/MARGIN 常量) ----
+const CELL = 62, MARGIN = 40, COLS = 8, ROWS = 9; // 9×10 交点
+const gx = c => MARGIN + c * CELL, gy = r => MARGIN + r * CELL;
+const BW = MARGIN * 2 + COLS * CELL, BH = MARGIN * 2 + ROWS * CELL;
+const ORIGIN = { x: (innerWidth - BW) / 2, y: (innerHeight - BH) / 2 }; // ≙ boardNode.setPosition
+// ---- 状态 ----
+let mouse = null, target = null;             // target=原始光标, mouse=带尾巴的跟随光标
+let radius = 180; let radiusTarget = 180;
+let mode = 'reveal';                          // reveal=真揭示 | dim=亮线跟随(暗线常驻)
+cv.addEventListener('mousemove', e => target = { x: e.clientX, y: e.clientY });
+cv.addEventListener('mouseleave', () => target = null);
+addEventListener('wheel', e => { radiusTarget = Math.max(80, Math.min(420, radiusTarget - e.deltaY * 0.4)); });
+document.getElementById('mode').onclick = function(){
+  mode = (mode == 'reveal') ? 'dim' : 'reveal';
+  this.textContent = '模式: ' + (mode == 'reveal' ? '真揭示(线只活在光圈)' : '亮线跟随(暗线常驻)');
+};
+function lerp(a, b, t){ return a + (b - a) * t; }
+// ---- 每帧: 尾巴缓动 ≙ Tween 挂半径/光标(可选) ----
+function ease(){ 
+  if (target) { mouse = mouse || { ...target }; mouse.x = lerp(mouse.x, target.x, 0.25); mouse.y = lerp(mouse.y, target.y, 0.25); }
+  radius = lerp(radius, radiusTarget, 0.15);
+}
+// ---- 线段数据 (Java 版: buildElements 里那批 ShapeElement 的等价物, 但不进 elements, 由 overlay 统一画) ----
+function eachLine(draw){
+  for (let r = 0; r <= ROWS; r++) draw(gx(0), gy(r), gx(COLS), gy(r));            // 10 横线
+  for (let c = 0; c <= COLS; c++)                                                  // 竖线, 河界截断
+  {
+    if (c == 0 || c == COLS) draw(gx(c), gy(0), gx(c), gy(ROWS));
+    else { draw(gx(c), gy(0), gx(c), gy(4)); draw(gx(c), gy(5), gx(c), gy(ROWS)); }
+  }
+  // 九宫斜线 ×4
+  draw(gx(3), gy(0), gx(5), gy(2)); draw(gx(5), gy(0), gx(3), gy(2));
+  draw(gx(3), gy(7), gx(5), gy(9)); draw(gx(5), gy(7), gx(3), gy(9));
+}
+// ---- overlay 主体: 径向渐变一趟画完, 远处 alpha 自动趋零 ----
+function overlay(){
+  ctx.save();
+  ctx.translate(ORIGIN.x, ORIGIN.y);                    // ≙ paint 里的 translate(position)
+  ctx.lineWidth = 2; ctx.lineCap = 'round';
+  const inside = mouse && mouse.x > ORIGIN.x && mouse.x < ORIGIN.x + BW
+              && mouse.y > ORIGIN.y && mouse.y < ORIGIN.y + BH;
+  if (mode == 'dim')                                     // 底层暗线: 恒 15% 可见
+  {
+    ctx.strokeStyle = 'rgba(216,200,168,0.15)';
+    eachLine((x1, y1, x2, y2) => { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); });
+  }
+  if (mouse && inside)                                   // 光圈亮线: 径向渐变描边
+  {
+    const cx = mouse.x - ORIGIN.x, cy = mouse.y - ORIGIN.y;  // root 空间 → 棋盘局部, 就一步减法
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
+    g.addColorStop(0, 'rgba(240,228,196,0.95)');         // 圆心: 实
+    g.addColorStop(0.55, 'rgba(216,200,168,0.45)');      // 中段: 半
+    g.addColorStop(1, 'rgba(216,200,168,0)');            // 边缘: 透明
+    ctx.strokeStyle = g;
+    eachLine((x1, y1, x2, y2) => { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); });
+  }
+  // 光圈轮廓呼吸 (纯装饰, 可去掉)
+  if (mouse && inside)
+  {
+    ctx.strokeStyle = 'rgba(216,200,168,0.10)';
+    ctx.beginPath(); ctx.arc(mouse.x - ORIGIN.x, mouse.y - ORIGIN.y, radius, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.restore();
+}
+// ---- 主循环 ≙ main 的 30ms Timer 重跑 paint ----
+function frame(){
+  ease();
+  ctx.fillStyle = '#0e1116'; ctx.fillRect(0, 0, W, H);   // ≙ canvas.setBackground(BLACK) 后的重刷
+  overlay();
+  requestAnimationFrame(frame);
+}
+frame();
+</script>
+</body>
+</html>
