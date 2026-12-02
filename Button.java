@@ -8,20 +8,19 @@ public class Button extends Node implements Clickable
             super();
             addChildren(subNode);
         }
-    //--------------------------------😊implements--------------------------------
+
     private List<Consumer<MouseAction>> reactions = new ArrayList<>();
     public List<Consumer<MouseAction>> getReactions()
     {
         return reactions;
     }
-    //--------------------------------update--------------------------------
 
     @Override public void update()
     {
         updateSubNode();
         super.update();
     }
-    //---------------------------------state--------------------------------
+
     protected ButtonState state = ButtonState.NORMAL; public ButtonState getState() { return state; }
         public void setState(ButtonState newState)
         {
@@ -66,9 +65,9 @@ public class Button extends Node implements Clickable
             case MouseActionType.EXIT:
                 setState(ButtonState.NORMAL);
                 break;
-            case MouseActionType.CLICK: // 抬手确认: 外观已由前面的 LRELEASE 收尾, 这里不动状态
+            case MouseActionType.CLICK:
                 break;
-            case MouseActionType.NONE: // 同目标反复发来的心跳: 保持原状态, 否则 ENTER 的悬停色一帧就被抹掉(闪一下)
+            case MouseActionType.NONE:
                 break;
             default:
                 break;

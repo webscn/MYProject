@@ -1,6 +1,6 @@
 public record TextShape(String text, Pair position, boolean leftAlign)
 {
-    public TextShape(String text, Pair position) // 默认居中: 老调用点一个都不用改
+    public TextShape(String text, Pair position)
     {
         this(text, position, false);
     }

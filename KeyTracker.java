@@ -26,8 +26,8 @@ public class KeyTracker extends KeyAdapter
     }
     @Override public void keyTyped(KeyEvent key)
     {
-        
+
         Router.getInstance().routeKeyAction(key.getKeyChar());
     }
-    
+
 }

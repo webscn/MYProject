@@ -1,4 +1,4 @@
-public class Countdown implements Animation // 延迟 N 帧执行一件事: 动画收尾动作的载体(淡出后熄灯用)
+public class Countdown implements Animation
 {
     private final Runnable action;
     private final long totalFrame;

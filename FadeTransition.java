@@ -5,7 +5,7 @@ import java.awt.Rectangle;
 import java.awt.geom.Rectangle2D;
 public final class FadeTransition implements Animation
 {
-    private final long outFrame, holdFrame, inFrame; // 淡出/黑场停留/淡入, 单位帧(10ms)
+    private final long outFrame, holdFrame, inFrame;
     private long frame = 0;
     private Runnable swap = () -> {};
     private Runnable onFinish = () -> {};
@@ -21,7 +21,7 @@ public final class FadeTransition implements Animation
     public FadeTransition setOnFinish(Runnable onFinish) { this.onFinish = onFinish; return this; }
     public boolean done() { return done; }
     private double totalFrame() { return outFrame + holdFrame + inFrame; }
-    private double alphaAt(long f) // 0=全透明 1=全黑
+    private double alphaAt(long f)
     {
         if (f < outFrame)
         {
@@ -36,7 +36,7 @@ public final class FadeTransition implements Animation
     }
     public void tick()
     {
-        if (!swapped && frame >= outFrame) // 黑场最黑那一刻换树: 玩家看不见跳变
+        if (!swapped && frame >= outFrame)
         {
             swapped = true;
             swap.run();
@@ -49,14 +49,14 @@ public final class FadeTransition implements Animation
         }
     }
     public void dispose() {}
-    public void overlay(Graphics2D g) // 场景画完后被 overlayRoot 调, 盖在最上层
+    public void overlay(Graphics2D g)
     {
         double a = alphaAt(frame);
         if (a <= 0)
         {
             return;
         }
-        Rectangle clip = g.getClipBounds(); // 兜底: 没 clip 就铺一块够大的黑
+        Rectangle clip = g.getClipBounds();
         double w = clip != null ? clip.width : 1000;
         double h = clip != null ? clip.height : 1000;
         Graphics2D g2 = (Graphics2D) g.create();

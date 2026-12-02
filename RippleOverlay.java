@@ -11,8 +11,7 @@ public final class RippleOverlay implements Animation
     private Easing easing;
     private boolean done; public boolean done(){return done; }
     private double t;
-    /** Function: 构造涟漪（getter 读初始半径, center 为宿主局部坐标）
-     *  <p>Caller: GameSystem LPRESS 分支 */
+
     public RippleOverlay(DoubleSupplier getter, Pair center, double toRadium, long totalFrame, int paintKey)
     {
         this.center = center;
@@ -23,15 +22,13 @@ public final class RippleOverlay implements Animation
         this.paintKey = paintKey;
         this.easing = new Easing(Easing.EASE_OUT_QUAD);
     }
-    /** Function: 换缓动曲线
-     *  <p>Caller: 调用点链式 */    
+
     public Animation by(Easing.EasingFunction function)
     {
         easing = new Easing(function);
         return this;
     }
-    /** Function: 推进一帧
-     *  <p>Caller: Animator.tick */
+
     public void tick()
     {
         t = presentFrame / (double) totalFrame;

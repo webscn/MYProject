@@ -1,7 +1,7 @@
 public class BoardState
 {
     public enum Outcome { IGNORED, DESELECTED, SELECTED, MOVED, CAPTURED }
-    private int[][] board = new int[10][9]; // 0=空, 1-16 红方, 17-32 黑方; row 0=黑底线, row 9=红底线
+    private int[][] board = new int[10][9];
         public int[][] getBoard(){return board;}
     private boolean redTurn = true;
         public boolean isRedTurn(){return redTurn;}
@@ -19,20 +19,35 @@ public class BoardState
         selectedRow = -1;
         selectedCol = -1;
     }
+    public void revert(int[][] snapshot, boolean moverRed)
+    {
+        for (int r = 0; r < 10; r++)
+        {
+            System.arraycopy(snapshot[r], 0, board[r], 0, 9);
+        }
+        redTurn = moverRed;
+        selectedRow = -1;
+        selectedCol = -1;
+        fromRow = -1;
+        fromCol = -1;
+        toRow = -1;
+        toCol = -1;
+        capturedId = 0;
+    }
     public Outcome click(int row, int col)
     {
         int id = board[row][col];
-        if (id != 0 && (id < 17) == redTurn) // 己方子: 选子/换选
+        if (id != 0 && (id < 17) == redTurn)
         {
             selectedRow = row;
             selectedCol = col;
             return Outcome.SELECTED;
         }
-        if (selectedRow == -1) // 无选中点空位/敌子: 不动
+        if (selectedRow == -1)
         {
             return Outcome.IGNORED;
         }
-        if (!Rules.canReach(board, selectedRow, selectedCol, row, col)) // 不合法: 取消选中
+        if (!Rules.canReach(board, selectedRow, selectedCol, row, col))
         {
             selectedRow = -1;
             selectedCol = -1;

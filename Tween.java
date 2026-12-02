@@ -8,7 +8,7 @@ public class Tween implements Animation
     private Easing easing;
     private long presentFrame;
     private boolean done; public boolean done(){return done; }
-    public Tween(DoubleSupplier getter, DoubleConsumer setter, double to, long totalFrame) 
+    public Tween(DoubleSupplier getter, DoubleConsumer setter, double to, long totalFrame)
     {
         this.setter = setter;
         this.from = getter.getAsDouble();
@@ -22,7 +22,7 @@ public class Tween implements Animation
         this.easing = new Easing(easingFunction);
         return this;
     }
-    public void tick() 
+    public void tick()
     {
         double t = presentFrame / (double) totalFrame;
         t = Math.min(1, t);

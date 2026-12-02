@@ -1,10 +1,10 @@
-// import java.util.function.Consumer;
+
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.Shape;
 public class ShapeElement implements Element
 {
-    int paintKey = 0; 
+    int paintKey = 0;
     Shape shape; public Shape getShape(){return shape;}
     public static final ShapeElement DEFAULT = new ShapeElement(new Rectangle.Double(0, 0, 100, 100), 0);
     public ShapeElement(Shape shape, int paintKey)
@@ -18,12 +18,12 @@ public class ShapeElement implements Element
         if (paintKey == -1)
             return;
         Graphics2D g2 = (Graphics2D) g.create();
-        try 
+        try
         {
             g2.setPaint(Theme.getPaint(paintKey));
             g2.fill(shape);
         }
-        finally 
+        finally
         {
             g2.dispose();
         }

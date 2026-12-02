@@ -1,5 +1,6 @@
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.event.MouseWheelEvent;
 import javax.swing.JComponent;
 public class MouseTracker extends MouseAdapter
 {
@@ -8,6 +9,7 @@ public class MouseTracker extends MouseAdapter
     {
         canvas.addMouseListener(this);
         canvas.addMouseMotionListener(this);
+        canvas.addMouseWheelListener(this::updateScroll);
     }
     public static MouseTracker initialMouseTracker(JComponent canvas)
     {
@@ -26,7 +28,7 @@ public class MouseTracker extends MouseAdapter
         }
         return mouseTracker;
     }
-    //--------------------------------MouseListener--------------------------------
+
     @Override
     public void mousePressed(MouseEvent e)
     {
@@ -54,16 +56,21 @@ public class MouseTracker extends MouseAdapter
     @Override
     public void mouseDragged(MouseEvent e)
     {
-        updatePosition(e, MouseActionType.NONE); // 按住期间 AWT 把移动变成 MOUSE_DRAGGED, mouseMoved 不再触发; 不接这条, 按住时 EXIT/悬停全断
+        updatePosition(e, MouseActionType.NONE);
     }
     @Override
     public void mouseMoved(MouseEvent e)
     {
         updatePosition(e, MouseActionType.NONE);
     }
-    //--------------------------------update--------------------------------
+
     private void updatePosition(MouseEvent e, MouseActionType type)
     {
         Router.getInstance().routeMouseAction(new MouseAction(type, new Pair(e.getX(), e.getY())));
+    }
+
+    private void updateScroll(MouseWheelEvent e)
+    {
+        Router.getInstance().routeMouseAction(new MouseAction(MouseActionType.SCROLL, new Pair(e.getX(), e.getY()), e.getWheelRotation()));
     }
 }

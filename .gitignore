@@ -1,0 +1,15 @@
+# Java 构建产物
+out/
+*.class
+
+# 本地存档
+saves/*.sav
+
+# 训练线：权重合计 311MB（42 个 .pt），且训练脚本与权重同目录，整体不入库
+# 训练线的实验结论已写入 断点说明.md
+trainer/
+
+# Python 缓存与日志
+__pycache__/
+*.pyc
+*.log

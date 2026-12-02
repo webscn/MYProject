@@ -1,5 +1,5 @@
 import java.util.function.Consumer;
-public interface Inputable 
+public interface Inputable
 {
     public void inputKey(Character key);
     public String getInputText();

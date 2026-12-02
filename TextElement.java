@@ -9,7 +9,7 @@ public class TextElement implements Element
         this.shape = shape;
         this.paintKey = paintKey;
     }
-    //--------------------------------paint--------------------------------
+
     public void paintSelf(Graphics2D g)
     {
         Graphics2D g2 = (Graphics2D) g.create();
@@ -17,7 +17,7 @@ public class TextElement implements Element
         {
             g2.setFont(Theme.getFont(paintKey));
             g2.setPaint(Theme.getPaint(paintKey));
-            FontMetrics fm = g2.getFontMetrics(); // 垂直方向恒按可见框居中; 横向看 leftAlign: 居中=锚点即字中心, 左对齐=锚点即字左缘
+            FontMetrics fm = g2.getFontMetrics();
             int x = (int) Math.round(shape.leftAlign()
                 ? shape.position().x()
                 : shape.position().x() - fm.stringWidth(shape.text()) / 2.0);

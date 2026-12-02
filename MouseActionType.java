@@ -7,7 +7,9 @@ public enum MouseActionType
     RRELEASE(5),
     EXIT(6),
     NONE(7),
-    CLICK(8); // 抬手确认: 由 Router 在"按下未中断"的 LRELEASE 之后补发, 业务动作只认它
+    CLICK(8),
+    SCROLL(9),
+    DOUBLE_CLICK(10);
     private final int code;
 
     MouseActionType(int code)
