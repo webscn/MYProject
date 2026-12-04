@@ -1,0 +1,117 @@
+package framework;
+public class EasingCurve
+{
+    @FunctionalInterface
+    public interface Curve
+    {
+        double apply(double t);
+    }
+    private final Curve function;
+    public EasingCurve()
+    {
+        this(LINEAR);
+    }
+    public EasingCurve(Curve function)
+    {
+        this.function = function != null ? function : LINEAR;
+    }
+    public double apply(double t)
+    {
+        return function.apply(t);
+    }
+
+    public static final Curve LINEAR = t -> t;
+
+    public static final Curve EASE_IN_QUAD = t -> t * t;
+
+    public static final Curve EASE_OUT_QUAD = t -> t * (2 - t);
+
+    public static final Curve EASE_IN_CUBIC = t -> t * t * t;
+
+    public static final Curve EASE_OUT_CUBIC = t ->
+    {
+        double x = t - 1;
+        return x * x * x + 1;
+    };
+
+    public static final Curve EASE_IN_QUART = t -> t * t * t * t;
+
+    public static final Curve EASE_OUT_QUART = t ->
+    {
+        double x = t - 1;
+        return 1 - x * x * x * x;
+    };
+
+    public static final Curve EASE_IN_QUINT = t -> t * t * t * t * t;
+
+    public static final Curve EASE_OUT_QUINT = t ->
+    {
+        double x = t - 1;
+        return 1 + x * x * x * x * x;
+    };
+
+    public static final Curve EASE_IN_SINE = t -> 1 - Math.cos(t * Math.PI / 2);
+
+    public static final Curve EASE_OUT_SINE = t -> Math.sin(t * Math.PI / 2);
+
+    public static final Curve EASE_IN_OUT_SINE = t -> -(Math.cos(Math.PI * t) - 1) / 2;
+
+    public static final Curve EASE_IN_OUT_CUBIC = t ->
+    {
+        if (t < 0.5)
+        {
+            return 4 * t * t * t;
+        }
+        double x = -2 * t + 2;
+        return 1 - x * x * x / 2;
+    };
+
+    public static final Curve EASE_IN_EXPO = t -> t == 0 ? 0 : Math.pow(2, 10 * (t - 1));
+
+    public static final Curve EASE_OUT_EXPO = t -> t == 1 ? 1 : 1 - Math.pow(2, -10 * t);
+
+    public static final Curve EASE_OUT_BOUNCE = t ->
+    {
+        double x = t;
+        if (x < 1 / 2.75)
+        {
+            return 7.5625 * x * x;
+        }
+        else if (x < 2 / 2.75)
+        {
+            x -= 1.5 / 2.75;
+            return 7.5625 * x * x + 0.75;
+        }
+        else if (x < 2.5 / 2.75)
+        {
+            x -= 2.25 / 2.75;
+            return 7.5625 * x * x + 0.9375;
+        }
+        else
+        {
+            x -= 2.625 / 2.75;
+            return 7.5625 * x * x + 0.984375;
+        }
+    };
+
+    public static final Curve EASE_OUT_BACK = t ->
+    {
+        double s = 1.70158;
+        double x = t - 1;
+        return x * x * ((s + 1) * x + s) + 1;
+    };
+
+    public static final Curve EASE_OUT_ELASTIC = t ->
+    {
+        if (t == 0)
+        {
+            return 0;
+        }
+        if (t == 1)
+        {
+            return 1;
+        }
+        double c4 = 2 * Math.PI / 3;
+        return Math.pow(2, -10 * t) * Math.sin((t * 10 - 0.75) * c4) + 1;
+    };
+}

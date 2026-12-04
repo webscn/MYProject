@@ -1,0 +1,47 @@
+package chess.view;
+
+import chess.TableSurfaceNode;
+
+import framework.Node;
+import framework.Vec2;
+import framework.Scene;
+import framework.UiFactory;
+import framework.UiAssembly;
+import framework.fx.FadeTransition;
+import framework.widget.ShapeElement;
+
+import java.awt.Rectangle;
+
+/** Function: 主菜单场景 —— 三个入口按钮。
+ *  <p>Caller: GameRuntime 组装时 new 一次并注册到 SceneManager */
+public class MenuScene
+{
+    public static final String NAME = "menu";
+
+    private final Scene scene;
+
+    public MenuScene(SceneManager scenes)
+    {
+        scene = new Scene(NAME);
+        Node menuRoot = scene.getRoot();
+        UiAssembly.addBackdrop(menuRoot, new TableSurfaceNode(830, 700));
+
+        Node card = new Node();
+        card.setSize(new Vec2(420, 400));
+        card.setPosition(new Vec2(205, 140));
+        card.addElement(new ShapeElement(new Rectangle(0, 0, 420, 400), 21));
+        UiAssembly.addCardBorder(card, 420, 400);
+        menuRoot.addChild(card);
+
+        UiFactory.createLabel(card, "中 国 象 棋", 210, 66, 16);
+        UiFactory.createButton(card, "开始游戏", 60, 110, 300, 48, () -> scenes.switchTo(SaveScene.NAME, new FadeTransition(12, 2, 12)));
+        UiFactory.createButton(card, "登 录", 60, 172, 300, 48, () -> scenes.switchTo(LoginScene.NAME, new FadeTransition(12, 2, 12)));
+        UiFactory.createButton(card, "退出游戏", 60, 234, 300, 48, () -> System.exit(0));
+        scene.setOnEnter(() -> UiAssembly.fadeInScene(menuRoot, card));
+    }
+
+    public Scene scene()
+    {
+        return scene;
+    }
+}
