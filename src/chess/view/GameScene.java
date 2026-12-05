@@ -395,6 +395,22 @@ public class GameScene
             "_work/checkpoints/policy_v3.bin",
             "_work/checkpoints/policy_v1.bin"
         };
+        String home = System.getProperty("chess.home");
+        if (home != null && !home.isEmpty())
+        {
+            // 打包版把权重放在程序目录下, 优先用随包的那份
+            candidates = new String[]{
+                home + "/_work/checkpoints/policy_v2.bin",
+                home + "/_work/checkpoints/policy_v3.bin",
+                home + "/_work/checkpoints/policy_v1.bin",
+                "D:/xq_work/checkpoints/policy_v2.bin",
+                "D:/xq_work/checkpoints/policy_v3.bin",
+                "D:/xq_work/checkpoints/policy_v1.bin",
+                "_work/checkpoints/policy_v2.bin",
+                "_work/checkpoints/policy_v3.bin",
+                "_work/checkpoints/policy_v1.bin"
+            };
+        }
         for (String candidate : candidates)
         {
             java.io.File file = new java.io.File(candidate);

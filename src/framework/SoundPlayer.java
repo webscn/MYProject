@@ -86,7 +86,7 @@ public final class SoundPlayer
         }
         for (String extension : EXTENSIONS)
         {
-            File file = new File("sound_" + index + extension);
+            File file = assetFile("sound_" + index + extension);
             if (!file.isFile())
             {
                 continue;
@@ -110,5 +110,30 @@ public final class SoundPlayer
         }
         slotMissing[index] = true;
         return null;
+    }
+
+    /**
+     * Function: 找素材文件, 依次尝试「工作目录」和「程序所在目录」。
+     *
+     * <p>为什么需要两处: 命令行跑是工作目录 = 项目根, 而打包成 exe 后工作目录可能是桌面或任意位置,
+     * 素材应当跟着程序走。{@code chess.home} 由启动器(-Dchess.home=$APPDIR)指定。
+     */
+    private static File assetFile(String name)
+    {
+        File local = new File(name);
+        if (local.isFile())
+        {
+            return local;
+        }
+        String home = System.getProperty("chess.home");
+        if (home != null && !home.isEmpty())
+        {
+            File packaged = new File(home, name);
+            if (packaged.isFile())
+            {
+                return packaged;
+            }
+        }
+        return local;
     }
 }
