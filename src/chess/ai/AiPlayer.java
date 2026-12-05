@@ -14,6 +14,8 @@ public final class AiPlayer
     private final long timeLimitMillis;
     private final int valueBlend;
     private final int valueBudget;
+    /** 是否按局面阶段自动加深: 残局支路少, 同样的时间预算能多算几层 */
+    private final boolean adaptiveDepth;
 
     public AiPlayer(Evaluator evaluator, PolicyNetwork policyNetwork, int rootCandidates, int maxDepth, long timeLimitMillis)
     {
@@ -24,6 +26,13 @@ public final class AiPlayer
     public AiPlayer(Evaluator evaluator, PolicyNetwork policyNetwork, int rootCandidates, int maxDepth,
                     long timeLimitMillis, int valueBlend, int valueBudget)
     {
+        this(evaluator, policyNetwork, rootCandidates, maxDepth, timeLimitMillis, valueBlend, valueBudget, true);
+    }
+
+    /** Function: 同上, 但可关掉自适应深度（对拍时用来隔离变量）。 */
+    public AiPlayer(Evaluator evaluator, PolicyNetwork policyNetwork, int rootCandidates, int maxDepth,
+                    long timeLimitMillis, int valueBlend, int valueBudget, boolean adaptiveDepth)
+    {
         this.evaluator = evaluator;
         this.policyNetwork = policyNetwork;
         this.rootCandidates = rootCandidates;
@@ -31,6 +40,7 @@ public final class AiPlayer
         this.timeLimitMillis = timeLimitMillis;
         this.valueBlend = valueBlend;
         this.valueBudget = valueBudget;
+        this.adaptiveDepth = adaptiveDepth;
     }
 
     /** Function: 用默认子力评估的快捷构造。 */
@@ -63,13 +73,49 @@ public final class AiPlayer
         {
             search.withPolicy(policyNetwork, rootCandidates).withValue(valueBlend, valueBudget);
         }
-        search.search(maxDepth, timeLimitMillis);
+        search.search(depthFor(position), timeLimitMillis);
         int move = search.bestMove();
         if (move == 0)
         {
             return null;
         }
         return BoardBridge.toGrid(move);
+    }
+
+    /**
+     * Function: 按子力数量决定搜索深度。
+     *
+     * <p>开局/中局支路多, 加深一层的代价是 5~8 倍节点, 800ms 预算根本吃不下；
+     * 残局相反, 支路少到可以多算 2~4 层。时间上限仍然是硬约束, 达不到会自动停在已完成的那层。
+     */
+    private int depthFor(Position position)
+    {
+        if (!adaptiveDepth)
+        {
+            return maxDepth;
+        }
+        int pieces = 0;
+        for (int square = 0; square < 90; square++)
+        {
+            int piece = position.at(square);
+            if (piece != 0 && piece != 5 && piece != 12)
+            {
+                pieces++;
+            }
+        }
+        if (pieces <= 7)
+        {
+            return Math.min(12, maxDepth + 4);
+        }
+        if (pieces <= 13)
+        {
+            return Math.min(12, maxDepth + 2);
+        }
+        if (pieces <= 23)
+        {
+            return Math.min(12, maxDepth + 1);
+        }
+        return maxDepth;
     }
 
     /** Function: 本局已经走过的局面（棋盘 + 该局面的行棋方） */
@@ -98,7 +144,7 @@ public final class AiPlayer
             search.withPolicy(policyNetwork, rootCandidates).withValue(valueBlend, valueBudget);
         }
         long started = System.nanoTime();
-        search.search(maxDepth, timeLimitMillis);
+        search.search(depthFor(position), timeLimitMillis);
         long elapsed = (System.nanoTime() - started) / 1_000_000L;
         if (diagnostics != null && diagnostics.length >= 4)
         {
