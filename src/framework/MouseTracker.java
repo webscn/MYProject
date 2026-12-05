@@ -65,6 +65,13 @@ public class MouseTracker extends MouseAdapter
     {
         updatePosition(e, MouseActionType.NONE);
     }
+    @Override
+    public void mouseExited(MouseEvent e)
+    {
+        /* 指针离开组件后不再产生移动事件, 悬停与按压账本必须在这里一次性归还,
+         * 否则按钮会停在悬停态、"按下未松"的控件会一直保持按压外观。 */
+        InputRouter.getInstance().clearHover();
+    }
 
     private void updatePosition(MouseEvent e, MouseActionType type)
     {

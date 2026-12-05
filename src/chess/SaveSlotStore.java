@@ -16,7 +16,7 @@ import java.util.TreeMap;
  *  <p>Caller: GameRuntime(存档列表/进退对局) */
 public final class SaveSlotStore
 {
-    public static final int VERSION = 2;
+    public static final int VERSION = 3;
     public static final int MAX_SLOT = 99;
     private static final Path DIR = Paths.get("saves");
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("MM-dd HH:mm").withZone(ZoneId.systemDefault());
@@ -86,6 +86,7 @@ public final class SaveSlotStore
             String user = "";
             long savedAt = 0;
             boolean redTurn = true;
+            int expectedMoves = -1;
             int[][] board = null;
             Map<Integer, String> moveLines = new TreeMap<>();
             for (String line : Files.readAllLines(path, StandardCharsets.UTF_8))
@@ -111,13 +112,16 @@ public final class SaveSlotStore
                     case "redTurn":
                         redTurn = Boolean.parseBoolean(value);
                         break;
+                    case "moves":
+                        expectedMoves = parseInt(value, -1);
+                        break;
                     case "board":
                         board = parseBoard(value);
                         break;
                     default:
                         if (key.startsWith("move."))
                         {
-                            moveLines.put(parseInt(key.substring(5), 0), value);
+                            moveLines.put(parseInt(key.substring(5), -1), value);
                         }
                         break;
                 }
@@ -126,14 +130,25 @@ public final class SaveSlotStore
             {
                 return null;
             }
-            List<MoveRecord> history = new ArrayList<>();
-            for (String line : moveLines.values())
+            if (expectedMoves >= 0 && moveLines.size() != expectedMoves)
             {
-                MoveRecord record = parseMove(line);
-                if (record != null)
+                return null;
+            }
+            List<MoveRecord> history = new ArrayList<>();
+            int index = 1;
+            for (Map.Entry<Integer, String> entry : moveLines.entrySet())
+            {
+                if (entry.getKey() != index)
                 {
-                    history.add(record);
+                    return null;
                 }
+                MoveRecord record = parseMove(entry.getValue(), version >= 3);
+                if (record == null)
+                {
+                    return null;
+                }
+                history.add(record);
+                index++;
             }
             return new Snapshot(board, redTurn, user, savedAt, history);
         }
@@ -157,6 +172,7 @@ public final class SaveSlotStore
             MoveRecord record = snapshot.history().get(i);
             text.append("move.").append(i + 1).append('=')
                     .append(record.red() ? 1 : 0).append(';')
+                    .append(record.redTurnAfter() ? 1 : 0).append(';')
                     .append(record.text()).append(';')
                     .append(boardText(record.board())).append('\n');
         }
@@ -201,20 +217,22 @@ public final class SaveSlotStore
         return text.toString();
     }
 
-    private static MoveRecord parseMove(String value)
+    private static MoveRecord parseMove(String value, boolean explicitTurn)
     {
-        String[] parts = value.split(";", 3);
-        if (parts.length != 3)
+        String[] parts = value.split(";", explicitTurn ? 4 : 3);
+        if (parts.length != (explicitTurn ? 4 : 3))
         {
             return null;
         }
-        int[][] board = parseBoard(parts[2].trim());
+        int textIndex = explicitTurn ? 2 : 1;
+        int[][] board = parseBoard(parts[textIndex + 1].trim());
         if (board == null)
         {
             return null;
         }
         boolean red = "1".equals(parts[0].trim());
-        return new MoveRecord(red, parts[1], board, !red);
+        boolean redTurnAfter = explicitTurn ? "1".equals(parts[1].trim()) : !red;
+        return new MoveRecord(red, parts[textIndex], board, redTurnAfter);
     }
 
     private static int parseInt(String value, int fallback)

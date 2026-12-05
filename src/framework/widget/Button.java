@@ -1,20 +1,26 @@
 package framework.widget;
 
 import framework.Clickable;
+import framework.Focusable;
 import framework.MouseAction;
-import framework.MouseActionType;
 import framework.Node;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
-public class Button extends Node implements Clickable
+
+/**
+ * Function: 带按压/悬停/选中三态外观的按钮。
+ * <p>状态不直接存成 {@link ButtonState}，而是由 {@link ControlState} 的三个状态位
+ * 推导，避免事件顺序把控件卡在错误外观上。
+ */
+public class Button extends Node implements Clickable, Focusable
 {
-        public Button()
-        {
-            super();
-            addChild(subNode);
-        }
+    public Button()
+    {
+        super();
+        addChild(subNode);
+    }
 
     private List<Consumer<MouseAction>> reactions = new ArrayList<>();
     public List<Consumer<MouseAction>> getReactions()
@@ -28,62 +34,48 @@ public class Button extends Node implements Clickable
         super.update();
     }
 
-    protected ButtonState state = ButtonState.NORMAL; public ButtonState getState() { return state; }
-        public void applyState(ButtonState newState)
+    protected final ControlState control = new ControlState();
+
+    /** Function: 当前应该显示的视觉状态（派生值，不可直接设置）。 */
+    public ButtonState getState()
+    {
+        return control.derive();
+    }
+
+    @Override
+    public void setFocused(boolean focused)
+    {
+        if (control.setFocused(focused))
         {
-            if (state == newState)
-            {
-                return;
-            }
-            state = newState;
             subDirty = true;
         }
+    }
+
     protected Node subNode = new Node();
         protected void rebuildStateElements()
         {
             if(subDirty)
             {
                 subNode.clearElements();
-                subNode.addElement(subElements[state.getCode()]);
+                subNode.addElement(subElements[getState().getCode()]);
                 subDirty = false;
             }
         }
-    protected ShapeElement[] subElements = new ShapeElement[10];
+    protected ShapeElement[] subElements = new ShapeElement[ButtonState.values().length];
         public Button setStateElements(ShapeElement... elements)
         {
             subElements = elements;
             return this;
         }
     protected boolean subDirty = true;
+
+    /** Function: 把指针事件翻译成状态位；状态派生结果变化时才重建元素。 */
     public void updateStateFor(MouseAction event)
     {
-        ButtonState Laststate = state;
-        switch (event.action())
-        {
-            case MouseActionType.LEFT_PRESS:
-                applyState(ButtonState.PRESSED);
-                break;
-            case MouseActionType.ENTER:
-                applyState(ButtonState.HOVERED);
-                break;
-            case MouseActionType.LEFT_RELEASE:
-                applyState(ButtonState.HOVERED);
-                break;
-            case MouseActionType.EXIT:
-                applyState(ButtonState.NORMAL);
-                break;
-            case MouseActionType.CLICK:
-                break;
-            case MouseActionType.NONE:
-                break;
-            default:
-                break;
-        }
-        if(Laststate != state)
+        if (control.applyMouseAction(event.action()))
         {
             subDirty = true;
         }
-        return;
     }
 
 }

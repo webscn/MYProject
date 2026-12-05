@@ -7,9 +7,20 @@ saves/*.sav
 
 # 训练线：权重合计 311MB（42 个 .pt），且训练脚本与权重同目录，整体不入库
 # 训练线的实验结论已写入 断点说明.md
-trainer/
+trainer/**/*.pt
+trainer/**/*.pth
+trainer/**/*.bin
+trainer/**/*.pkl
+trainer/checkpoints/
 
 # Python 缓存与日志
 __pycache__/
 *.pyc
 *.log
+
+# 探针脚本与临时产物
+_probe/
+_work/
+
+# Pikafish 引擎与 NNUE 权重（约 55MB，GPL，按需自行下载）
+tools/pikafish/

@@ -1,15 +1,17 @@
 package chess.view;
 
 import chess.ChessBoardNode;
+import chess.BoardLogic;
 import chess.BoardState;
 import chess.TableSurfaceNode;
 import chess.MoveHintNode;
 import chess.MoveRecord;
 import chess.PieceGlyphs;
 import chess.ChessPieceNode;
-import chess.Rules;
 import chess.SaveSlotStore;
 import chess.SaveSession;
+import chess.ai.AiPlayer;
+import chess.ai.PolicyNetwork;
 
 import framework.DelayedAction;
 import framework.EasingCurve;
@@ -26,6 +28,7 @@ import framework.ValueTween;
 import framework.UiFactory;
 import framework.UiAssembly;
 import framework.fx.FadeTransition;
+import framework.fx.ScatterBurst;
 import framework.widget.Button;
 import framework.widget.ShapeElement;
 import framework.widget.TextElement;
@@ -38,6 +41,10 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+import javax.swing.SwingUtilities;
 
 /** Function: 对局场景 —— 棋盘装配、走子判定、终局判定、棋谱与回档, 全部 UI 副作用集中在这里。
  *  <p>Caller: GameRuntime 组装时 new 一次并注册到 SceneManager; SaveScene 读档时调 enterFromSave
@@ -66,9 +73,9 @@ public class GameScene
 
     private Node root;
     private ChessBoardNode boardNode;
-    private int[][] boardData = new int[10][9];
     private final List<MoveHintNode> hintNodes = new ArrayList<>();
-    private BoardState boardState = new BoardState();
+    private final BoardState boardState = new BoardState();
+    private final BoardLogic logic = new BoardLogic(boardState);
     private final Map<Integer, ChessPieceNode> pieceMap = new HashMap<>();
     private static final int MOVE_ROW_HEIGHT = 26;
 
@@ -83,11 +90,24 @@ public class GameScene
     private Node resultText;
     private Focusable presentFocused = null;
 
+    /** AI 执黑、玩家执红; 算棋在后台线程, 落子回 EDT */
+    private volatile boolean aiEnabled = false;
+    private volatile boolean aiThinking = false;
+    private AiPlayer aiPlayer;
+    private Node aiToggleLabel;
+    private final ExecutorService aiExecutor = Executors.newSingleThreadExecutor(task ->
+    {
+        Thread thread = new Thread(task, "chess-ai");
+        thread.setDaemon(true);
+        return thread;
+    });
+
     public GameScene(SceneManager scenes, SaveSession saves)
     {
         this.scenes = scenes;
         this.saves = saves;
         this.scene = new Scene(NAME);
+        boardState.setOnMove(this::onPieceMoved);
         assembleScene();
     }
 
@@ -160,7 +180,7 @@ public class GameScene
         notationCard.addChild(moveList);
         Button menuBtn = new Button();
         menuBtn.setSize(new Vec2(120, 40));
-        menuBtn.setPosition(new Vec2(648, 610));
+        menuBtn.setPosition(new Vec2(648, 656));
         menuBtn.setClipFromElementShapes();
         menuBtn.setStateElements
         (
@@ -179,6 +199,28 @@ public class GameScene
         });
         root.addChild(menuBtn);
         UiFactory.createLabel(menuBtn, "返回菜单", 60, 20, 15);
+        Button aiToggle = new Button();
+        aiToggle.setSize(new Vec2(120, 40));
+        aiToggle.setPosition(new Vec2(648, 610));
+        aiToggle.setClipFromElementShapes();
+        aiToggle.setStateElements
+        (
+            new ShapeElement(UiFactory.createRoundedRect(120, 40), 1),
+            new ShapeElement(UiFactory.createRoundedRect(120, 40), 3),
+            new ShapeElement(UiFactory.createRoundedRect(120, 40), 2)
+        );
+        UiFactory.pressScale(aiToggle, 120, 40);
+        aiToggle.addMouseReaction(action ->
+        {
+            if (action.action() == MouseActionType.CLICK)
+            {
+                SoundPlayer.getInstance().playSlot(SoundPlayer.FILE_CLICK);
+                setAiEnabled(!aiEnabled);
+            }
+        });
+        root.addChild(aiToggle);
+        aiToggleLabel = UiFactory.createLabel(aiToggle, "", 60, 20, 15);
+        refreshAiLabel();
         scene.setExitRequest(() -> scenes.switchTo(MenuScene.NAME, new FadeTransition(12, 2, 12)));
         scene.setOnReset(this::reset);
         scene.setOnExit(this::onExitSnapshot);
@@ -213,15 +255,16 @@ public class GameScene
                         {
                             continue;
                         }
-                        if (boardData[tr][tc] != 0 && (boardData[tr][tc] < 17) == (boardData[fr][fc] < 17))
+                        int targetId = boardState.pieceAt(tr, tc);
+                        if (targetId != 0 && (targetId < 17) == (boardState.pieceAt(fr, fc) < 17))
                         {
                             continue;
                         }
-                        if (!Rules.isLegal(boardData, fr, fc, tr, tc))
+                        if (!logic.canMoveFrom(fr, fc, tr, tc))
                         {
                             continue;
                         }
-                        boolean capture = boardData[tr][tc] != 0;
+                        boolean capture = targetId != 0;
                         int d = capture ? 30 : 18;
                         MoveHintNode hint = new MoveHintNode();
                         hint.setPosition(new Vec2(ChessBoardNode.PAD + (int) ChessBoardNode.cellCenterX(tc) - d / 2, ChessBoardNode.PAD + (int) ChessBoardNode.cellCenterY(tr) - d / 2));
@@ -260,21 +303,107 @@ public class GameScene
         InputRouter.getInstance().setFocused(null);
         presentFocused = null;
         clearHints();
+        history.clear();
+        rebuildMoveList();
         placePieces(openingBoard(), true);
     }
 
     /** 离开对局时: 先存盘, 再清掉提示层 */
     private void onExitSnapshot()
     {
-        saves.snapshot(boardData, boardState.isRedTurn(), history);
+        saves.snapshot(boardState.snapshot(), boardState.isRedTurn(), history);
         clearHints();
+    }
+
+    /** Function: 开/关 AI 对局。AI 执黑, 玩家执红。 */
+    public void setAiEnabled(boolean enabled)
+    {
+        aiEnabled = enabled;
+        refreshAiLabel();
+        if (enabled)
+        {
+            maybeRunAiTurn();
+        }
+    }
+
+    public boolean isAiEnabled()
+    {
+        return aiEnabled;
+    }
+
+    private void refreshAiLabel()
+    {
+        if (aiToggleLabel == null)
+        {
+            return;
+        }
+        String text = aiThinking ? "AI 思考中" : (aiEnabled ? "AI 对局:开" : "AI 对局:关");
+        aiToggleLabel.clearElements();
+        aiToggleLabel.addElement(new TextElement(new TextLayout(text, new Vec2(0, 0)), 15));
+    }
+
+    /** Function: 轮到 AI 且未在思考时, 起一个后台任务算一步。 */
+    private void maybeRunAiTurn()
+    {
+        if (!aiEnabled || aiThinking || gameOver || boardState.isRedTurn())
+        {
+            return;
+        }
+        int[][] snapshot = boardState.snapshot();
+        aiThinking = true;
+        refreshAiLabel();
+        aiExecutor.execute(() ->
+        {
+            int[] move = requireAiPlayer().choose(snapshot, false);
+            SwingUtilities.invokeLater(() -> applyAiMove(move));
+        });
+    }
+
+    private AiPlayer requireAiPlayer()
+    {
+        if (aiPlayer == null)
+        {
+            aiPlayer = new AiPlayer(loadPolicyNetwork(), 12, 6, 800L);
+        }
+        return aiPlayer;
+    }
+
+    /** Function: 策略网可选 —— 权重不在就退回纯 α-β。 */
+    private static PolicyNetwork loadPolicyNetwork()
+    {
+        java.io.File file = new java.io.File("_work/checkpoints/policy_v1.bin");
+        if (!file.isFile())
+        {
+            return null;
+        }
+        try
+        {
+            return PolicyNetwork.load(file.getPath());
+        }
+        catch (java.io.IOException exception)
+        {
+            return null;
+        }
+    }
+
+    /** Function: 回 EDT 落子; 棋盘已被玩家/存档改过就丢弃这次结果。 */
+    private void applyAiMove(int[] move)
+    {
+        aiThinking = false;
+        refreshAiLabel();
+        if (move == null || !aiEnabled || gameOver || boardState.isRedTurn())
+        {
+            return;
+        }
+        logic.routeClick(move[0], move[1]);
+        logic.routeClick(move[2], move[3]);
     }
 
     /** 从存档页点"新游戏": 占空号 + 立刻存一次 + 进对局 */
     public void startNewGame()
     {
         reset();
-        saves.startNewRecord(boardData, boardState.isRedTurn(), history);
+        saves.startNewRecord(boardState.snapshot(), boardState.isRedTurn(), history);
         scenes.switchTo(NAME, new FadeTransition(12, 2, 12));
     }
 
@@ -306,70 +435,89 @@ public class GameScene
         {
             return;
         }
-        if (tr < 0 || tr > 9 || tc < 0 || tc > 8)
-        {
-            return;
-        }
-        int[][] before = copyBoard(boardData);
-        boolean moverRed = boardState.isRedTurn();
-        BoardState.Outcome outcome = boardState.selectOrMoveAt(tr, tc);
-        if (outcome == BoardState.Outcome.MOVED || outcome == BoardState.Outcome.CAPTURED)
-        {
-            if (Rules.isChecked(boardData, moverRed))
-            {
-                int moverRow = boardState.getFromRow();
-                int moverCol = boardState.getFromCol();
-                boardState.restore(before, moverRed);
-                boardState.selectOrMoveAt(moverRow, moverCol);
-                InputRouter.getInstance().setFocused(pieceMap.get(boardData[moverRow][moverCol]));
-                SoundPlayer.getInstance().playSlot(SoundPlayer.FILE_SELECT);
-                return;
-            }
-        }
-        switch (outcome)
+        switch (logic.routeClick(tr, tc))
         {
             case SELECTED:
                 SoundPlayer.getInstance().playSlot(SoundPlayer.FILE_SELECT);
-                InputRouter.getInstance().setFocused(pieceMap.get(boardState.getBoard()[tr][tc]));
-                break;
-            case MOVED:
-            case CAPTURED:
-                if (boardState.getCapturedId() != 0)
-                {
-                    SoundPlayer.getInstance().playSlot(SoundPlayer.FILE_CAPTURE);
-                    ChessPieceNode victim = pieceMap.remove(boardState.getCapturedId());
-                    victim.addAnimation(new ValueTween(victim::getOpacity, victim::setOpacity, 0, 5).by(EasingCurve.EASE_OUT_QUAD));
-                    victim.addAnimation(new DelayedAction(5, () -> victim.setVisible(false)));
-                }
-                else
-                {
-                    SoundPlayer.getInstance().playSlot(SoundPlayer.FILE_MOVE);
-                }
-                pieceMap.get(boardState.getBoard()[boardState.getToRow()][boardState.getToCol()]).animateMoveTo(boardState.getToRow(), boardState.getToCol());
-                recordMove(before, boardState.getFromRow(), boardState.getFromCol(), boardState.getToRow(), boardState.getToCol(), boardState.getCapturedId() != 0);
-                InputRouter.getInstance().setFocused(null);
-                checkGameEnd();
+                InputRouter.getInstance().setFocused(pieceMap.get(boardState.pieceAt(tr, tc)));
                 break;
             case DESELECTED:
                 InputRouter.getInstance().setFocused(null);
                 break;
-            case IGNORED:
+            case ILLEGAL_MOVE:
+                // 会送将的走法: 不落子, 选中态保留(等价于旧版"回滚后重新选中")
+                SoundPlayer.getInstance().playSlot(SoundPlayer.FILE_SELECT);
+                break;
+            default:
                 break;
         }
     }
 
+    /** Function: 走子事件的唯一处理点 —— 播动画、记谱、判终局。 */
+    private void onPieceMoved(BoardState.MoveEvent move)
+    {
+        ChessPieceNode victim = move.capturedId() != 0 ? pieceMap.remove(move.capturedId()) : null;
+        if (victim != null)
+        {
+            SoundPlayer.getInstance().playSlot(SoundPlayer.FILE_CAPTURE);
+            victim.addAnimation(new ValueTween(victim::getOpacity, victim::setOpacity, 0, 10).by(EasingCurve.EASE_IN_QUAD));
+            victim.addAnimation(new ValueTween(victim::getVisualScaleMultiplier, victim::setVisualScaleMultiplier, 0.40, 10).by(EasingCurve.EASE_OUT_QUAD));
+            victim.addAnimation(new DelayedAction(11, () -> retireCapturedPiece(victim)));
+        }
+        else
+        {
+            SoundPlayer.getInstance().playSlot(SoundPlayer.FILE_MOVE);
+        }
+        ChessPieceNode mover = pieceMap.get(move.moverId());
+        if (mover != null)
+        {
+            mover.animateMoveTo(move.toRow(), move.toCol());
+        }
+        recordMove(move);
+        InputRouter.getInstance().setFocused(null);
+        checkGameEnd();
+        maybeRunAiTurn();
+    }
+
+    /**
+     * Function: 被吃棋子缩小淡出结束后调用 —— 先隐藏本体, 再在原位炸开粒子。
+     * 两者同一帧发生, 视觉上是"缩没了, 同时碎成渣"。
+     */
+    private void retireCapturedPiece(ChessPieceNode victim)
+    {
+        victim.setVisible(false);
+        scatterCapturedPiece(victim);
+    }
+
+    /**
+     * Function: 在被吃棋子的位置爆开一团棋子色粒子。
+     * 棋子本体已隐藏, 所以爆散挂在 root 上, 不随棋子一起消失。
+     */
+    private void scatterCapturedPiece(ChessPieceNode victim)
+    {
+        if (victim == null)
+        {
+            return;
+        }
+        ScatterBurst burst = new ScatterBurst(58, 32, victim.getCapturePalette());
+        Node host = new Node();
+        host.setSize(new Vec2(0, 0));
+        host.setHitTestEnabled(false);
+        host.setPosition(victim.getPosition().add(new Vec2(26, 26)));
+        host.addAnimation(burst);
+        burst.setOnFinish(() -> root.removeChild(host));
+        root.addChild(host);
+    }
+
     private void checkGameEnd()
     {
-        boolean nextRed = boardState.isRedTurn();
-        String side = nextRed ? "黑方胜" : "红方胜";
-        if (Rules.isCheckmate(boardData, nextRed))
+        BoardLogic.End end = logic.judgeEnd();
+        if (end == BoardLogic.End.NONE)
         {
-            endGame(side + " · 将死");
+            return;
         }
-        else if (Rules.isStalemate(boardData, nextRed))
-        {
-            endGame(side + " · 困毙");
-        }
+        String side = boardState.isRedTurn() ? "黑方胜" : "红方胜";
+        endGame(side + (end == BoardLogic.End.CHECKMATE ? " · 将死" : " · 困毙"));
     }
 
     private void endGame(String text)
@@ -416,13 +564,6 @@ public class GameScene
             }
         }
         pieceMap.clear();
-        for (int r = 0; r < 10; r++)
-        {
-            for (int c = 0; c < 9; c++)
-            {
-                boardData[r][c] = 0;
-            }
-        }
     }
 
     private void placePieces(int[][] source, boolean redTurn)
@@ -442,7 +583,6 @@ public class GameScene
                 {
                     continue;
                 }
-                boardData[r][c] = id;
                 ChessPieceNode piece = new ChessPieceNode(PieceGlyphs.glyphOf(id), id < 17);
                 piece.setPosition(new Vec2(ChessBoardNode.PAD + (int) ChessBoardNode.cellCenterX(c) - 26, ChessBoardNode.PAD + (int) ChessBoardNode.cellCenterY(r) - 26));
                 pieceMap.put(id, piece);
@@ -450,7 +590,7 @@ public class GameScene
                 attachPieceReaction(piece);
             }
         }
-        boardState.resetWith(boardData, redTurn);
+        boardState.resetWith(source, redTurn);
         InputRouter.getInstance().reset();
     }
 
@@ -492,9 +632,11 @@ public class GameScene
         hintNodes.clear();
     }
 
-    private void recordMove(int[][] before, int fromRow, int fromCol, int toRow, int toCol, boolean capture)
+    /** Function: 记谱 —— 数据来自 MoveEvent 自带的前后快照, 视图只负责追加行。 */
+    private void recordMove(BoardState.MoveEvent move)
     {
-        MoveRecord record = MoveRecord.fromMove(before, fromRow, fromCol, toRow, toCol, capture, copyBoard(boardData), boardState.isRedTurn());
+        MoveRecord record = MoveRecord.fromMove(move.before(), move.fromRow(), move.fromCol(), move.toRow(), move.toCol(),
+                move.capturedId() != 0, move.after(), boardState.isRedTurn());
         history.add(record);
         if (moveList == null)
         {
@@ -520,7 +662,7 @@ public class GameScene
         clearHints();
         placePieces(before, redTurn);
         rebuildMoveList();
-        saves.snapshot(boardData, boardState.isRedTurn(), history);
+        saves.snapshot(boardState.snapshot(), boardState.isRedTurn(), history);
     }
 
     private void rebuildMoveList()
@@ -645,16 +787,6 @@ public class GameScene
         {
             background.addElement(new ShapeElement(new Rectangle(0, 0, 180, MOVE_ROW_HEIGHT), 28));
         }
-    }
-
-    private static int[][] copyBoard(int[][] source)
-    {
-        int[][] copy = new int[10][9];
-        for (int r = 0; r < 10; r++)
-        {
-            System.arraycopy(source[r], 0, copy[r], 0, 9);
-        }
-        return copy;
     }
 
     private static int pieceIdAt(int r, int c)

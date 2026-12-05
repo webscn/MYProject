@@ -10,6 +10,7 @@ import framework.Scene;
 import framework.UiFactory;
 import framework.UiAssembly;
 import framework.fx.FadeTransition;
+import framework.fx.ParticleField;
 import framework.widget.ShapeElement;
 import framework.widget.TextBoxNode;
 
@@ -28,6 +29,7 @@ public class LoginScene
         scene = new Scene(NAME);
         Node loginRoot = scene.getRoot();
         UiAssembly.addBackdrop(loginRoot, new TableSurfaceNode(830, 700));
+        loginRoot.addChild(newParticleLayer());
 
         Node card = new Node();
         card.setSize(new Vec2(400, 380));
@@ -59,5 +61,15 @@ public class LoginScene
     public Scene scene()
     {
         return scene;
+    }
+
+    /** Function: 造一层透明粒子节点 —— 铺在背景桌面之上、内容卡片之下, 不参与命中测试。 */
+    private static Node newParticleLayer()
+    {
+        Node layer = new Node();
+        layer.setSize(new Vec2(830, 700));
+        layer.setHitTestEnabled(false);
+        layer.addAnimation(new ParticleField(830, 700, 140));
+        return layer;
     }
 }

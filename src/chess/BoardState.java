@@ -1,69 +1,82 @@
 package chess;
+
+import java.util.function.Consumer;
+
+/**
+ * Function: 棋盘的唯一持有者与唯一写入口 —— 只负责换子、翻回合、发事件。
+ * 不查规则(由 BoardLogic 拦)、不持选中态、不回滚。
+ */
 public class BoardState
 {
-    public enum Outcome { IGNORED, DESELECTED, SELECTED, MOVED, CAPTURED }
+    /** Function: 一次成功走子后发给订阅方的事件; before/after 是走子前后的完整棋盘快照。 */
+    public record MoveEvent(int fromRow, int fromCol, int toRow, int toCol, int moverId, int capturedId,
+                            boolean moverRed, int[][] before, int[][] after)
+    {
+    }
+
     private int[][] board = new int[10][9];
-        public int[][] getBoard(){return board;}
     private boolean redTurn = true;
-        public boolean isRedTurn(){return redTurn;}
-    private int selectedRow = -1; public int getSelectedRow(){return selectedRow;}
-    private int selectedCol = -1; public int getSelectedCol(){return selectedCol;}
-    private int fromRow = -1; public int getFromRow(){return fromRow;}
-    private int fromCol = -1; public int getFromCol(){return fromCol;}
-    private int toRow = -1; public int getToRow(){return toRow;}
-    private int toCol = -1; public int getToCol(){return toCol;}
-    private int capturedId = 0; public int getCapturedId(){return capturedId;}
-    public void resetWith(int[][] initBoard, boolean redFirst)
+    private Consumer<MoveEvent> onMove = event -> { };
+
+    
+    /** Function: 订阅走子事件; 传 null 等同于取消订阅。 */
+    public void setOnMove(Consumer<MoveEvent> listener)
     {
-        board = initBoard;
+        onMove = listener == null ? event -> { } : listener;
+    }
+
+    /** Function: 只读查询某格的棋子 id, 0 表示空。 */
+    public int pieceAt(int row, int col)
+    {
+        return board[row][col];
+    }
+
+    /** Function: 当前棋盘的独立副本(深拷贝), 供存档与记谱使用。 */
+    public int[][] snapshot()
+    {
+        int[][] copy = new int[10][9];
+        for (int row = 0; row < 10; row++)
+        {
+            System.arraycopy(board[row], 0, copy[row], 0, 9);
+        }
+        return copy;
+    }
+
+    public boolean isRedTurn()
+    {
+        return redTurn;
+    }
+
+    /** Function: 包内只读访问 —— 规则判定需要原数组, 不对外暴露。 */
+    int[][] board()
+    {
+        return board;
+    }
+
+    /** Function: 用给定布局重置棋盘(拷贝而非接管引用), 开局与读档共用。 */
+    public void resetWith(int[][] layout, boolean redFirst)
+    {
+        for (int row = 0; row < 10; row++)
+        {
+            System.arraycopy(layout[row], 0, board[row], 0, 9);
+        }
         redTurn = redFirst;
-        selectedRow = -1;
-        selectedCol = -1;
     }
-    public void restore(int[][] snapshot, boolean moverRed)
+
+    /**
+     * Function: 落子 —— 唯一写入口。调用方必须先确认合法性(断言兜底),
+     * 落子后翻转回合并广播 MoveEvent。
+     */
+    public void move(int fromRow, int fromCol, int toRow, int toCol)
     {
-        for (int r = 0; r < 10; r++)
-        {
-            System.arraycopy(snapshot[r], 0, board[r], 0, 9);
-        }
-        redTurn = moverRed;
-        selectedRow = -1;
-        selectedCol = -1;
-        fromRow = -1;
-        fromCol = -1;
-        toRow = -1;
-        toCol = -1;
-        capturedId = 0;
-    }
-    public Outcome selectOrMoveAt(int row, int col)
-    {
-        int id = board[row][col];
-        if (id != 0 && (id < 17) == redTurn)
-        {
-            selectedRow = row;
-            selectedCol = col;
-            return Outcome.SELECTED;
-        }
-        if (selectedRow == -1)
-        {
-            return Outcome.IGNORED;
-        }
-        if (!Rules.canReach(board, selectedRow, selectedCol, row, col))
-        {
-            selectedRow = -1;
-            selectedCol = -1;
-            return Outcome.DESELECTED;
-        }
-        fromRow = selectedRow;
-        fromCol = selectedCol;
-        toRow = row;
-        toCol = col;
-        capturedId = board[row][col];
-        board[row][col] = board[fromRow][fromCol];
+        assert Rules.isLegal(board, fromRow, fromCol, toRow, toCol) : "非法走子必须由 BoardLogic 拦截";
+        int moverId = board[fromRow][fromCol];
+        int capturedId = board[toRow][toCol];
+        boolean moverRed = redTurn;
+        int[][] before = snapshot();
+        board[toRow][toCol] = moverId;
         board[fromRow][fromCol] = 0;
-        selectedRow = -1;
-        selectedCol = -1;
         redTurn = !redTurn;
-        return capturedId == 0 ? Outcome.MOVED : Outcome.CAPTURED;
+        onMove.accept(new MoveEvent(fromRow, fromCol, toRow, toCol, moverId, capturedId, moverRed, before, snapshot()));
     }
 }

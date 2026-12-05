@@ -5,7 +5,6 @@ import framework.Element;
 import framework.Focusable;
 import framework.KeyInputable;
 import framework.MouseAction;
-import framework.MouseActionType;
 import framework.Node;
 import framework.Vec2;
 import framework.ThemePalette;
@@ -82,7 +81,7 @@ public final class TextBoxNode extends Button implements KeyInputable, Focusable
             return;
         }
         subNode.clearElements();
-        subNode.addElement(subElements[state.getCode()]);
+        subNode.addElement(subElements[getState().getCode()]);
         if (inputText.length() > 0)
         {
             subNode.addElement(new TextElement(new TextLayout(inputText, new Vec2(TEXT_X, TEXT_Y), true), 0));
@@ -114,7 +113,7 @@ public final class TextBoxNode extends Button implements KeyInputable, Focusable
     {
         Color page = (Color)ThemePalette.getPaint(13);
         Color card = (Color)ThemePalette.getPaint(21);
-        int boxKey = (state == ButtonState.HOVERED || state == ButtonState.FOCUSED) ? 23 : 22;
+        int boxKey = (control.isHovered() || control.isFocused()) ? 23 : 22;
         Color box = (Color)ThemePalette.getPaint(boxKey);
         return blendOver(box, blendOver(card, page));
     }
@@ -164,35 +163,4 @@ public final class TextBoxNode extends Button implements KeyInputable, Focusable
         return metrics;
     }
 
-    @Override
-    public void updateStateFor(MouseAction event)
-    {
-        if (state == ButtonState.FOCUSED)
-            return;
-        ButtonState Laststate = state;
-        switch (event.action())
-        {
-            case MouseActionType.LEFT_PRESS:
-                applyState(ButtonState.PRESSED);
-                break;
-            case MouseActionType.ENTER:
-                applyState(ButtonState.HOVERED);
-                break;
-            case MouseActionType.LEFT_RELEASE:
-                applyState(ButtonState.HOVERED);
-                break;
-            case MouseActionType.EXIT:
-                applyState(ButtonState.NORMAL);
-                break;
-            case MouseActionType.NONE:
-                return;
-            default:
-                return;
-        }
-        if(Laststate != state)
-        {
-            subDirty = true;
-        }
-        return;
-    }
 }

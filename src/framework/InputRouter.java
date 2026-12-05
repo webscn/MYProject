@@ -21,23 +21,36 @@ public class InputRouter
         return router;
     }
 
+    /** Function: 整体复位（切场景时调用）—— 归还悬停与按压、清焦点与双击账本。 */
     public void reset()
     {
-        Map<Clickable, Node.HitInfo> leaving = new LinkedHashMap<>(hoveredTargets);
-        if (pressedNode != null && lastHitInfo != null)
-            leaving.putIfAbsent(pressedNode, lastHitInfo);
-        for (Map.Entry<Clickable, Node.HitInfo> entry : leaving.entrySet())
+        clearHover();
+        /* 焦点账本清空的同时必须通知旧持有者, 否则"账本上已无焦点、控件里还亮着"
+         * 的状态会残留在场景之外。 */
+        Focusable previous = focusedNode;
+        focusedNode = null;
+        if (previous != null)
+            previous.setUnfocused();
+        lastClickTarget = null;
+        lastClickTime = 0;
+        lastClickPoint = null;
+    }
+
+    /** Function: 把当前悬停项与按压账本一次性归还。
+     *  <p>指针离开组件时 AWT 不再产生移动事件, 靠 {@link #routeMouseAction} 的差分
+     *  永远不会触发 EXIT, 控件会停在悬停态。{@code MouseTracker.mouseExited} 调这里兜底。 */
+    public void clearHover()
+    {
+        for (Map.Entry<Clickable, Node.HitInfo> entry : hoveredTargets.entrySet())
         {
+            if (pressedNode == entry.getKey())
+                pressedNode = null;
             entry.getKey().handleMouseAction(new MouseAction(MouseActionType.EXIT,
                     entry.getValue().worldPoint(), entry.getValue().localPoint()));
         }
-        focusedNode = null;
+        hoveredTargets.clear();
         pressedNode = null;
         lastHitInfo = null;
-        hoveredTargets.clear();
-        lastClickTarget = null;
-        lastClickTime = 0;
-        return;
     }
 
     private Focusable focusedNode = null;
@@ -86,8 +99,25 @@ public class InputRouter
     private Clickable pressedNode = null;
     private final Map<Clickable, Node.HitInfo> hoveredTargets = new LinkedHashMap<>();
     private static final long DOUBLE_CLICK_MS = 320;
+    /** Function: 两次点击允许的最大指针位移(世界坐标像素)。超出即视为两次独立单击。 */
+    private static final double DOUBLE_CLICK_MAX_DRIFT = 8;
     private Clickable lastClickTarget = null;
     private long lastClickTime = 0;
+    private Vec2 lastClickPoint = null;
+
+    /**
+     * Function: 两次点击的指针位移是否仍在双击容差内。
+     * 没有上一次点击记录时返回 true —— 首次点击的重置逻辑由时间与目标判定负责。
+     * @param world 第二次点击的世界坐标
+     */
+    private boolean isWithinDoubleClickDrift(Vec2 world)
+    {
+        if (lastClickPoint == null)
+        {
+            return true;
+        }
+        return Math.hypot(world.x() - lastClickPoint.x(), world.y() - lastClickPoint.y()) <= DOUBLE_CLICK_MAX_DRIFT;
+    }
 
     public void routeMouseAction(MouseAction mouseAction)
     {
@@ -171,16 +201,20 @@ public class InputRouter
                     released.handleMouseAction(new MouseAction(MouseActionType.LEFT_RELEASE, world, local));
                     released.handleMouseAction(new MouseAction(MouseActionType.CLICK, world, local));
                     long now = System.currentTimeMillis();
-                    if (released == lastClickTarget && now - lastClickTime <= DOUBLE_CLICK_MS)
+                    if (released == lastClickTarget
+                            && now - lastClickTime <= DOUBLE_CLICK_MS
+                            && isWithinDoubleClickDrift(world))
                     {
                         lastClickTarget = null;
                         lastClickTime = 0;
+                        lastClickPoint = null;
                         released.handleMouseAction(new MouseAction(MouseActionType.DOUBLE_CLICK, world, local));
                     }
                     else
                     {
                         lastClickTarget = released;
                         lastClickTime = now;
+                        lastClickPoint = world;
                     }
                 }
                 break;
@@ -222,9 +256,11 @@ public class InputRouter
             if (current.containsKey(entry.getKey()))
                 continue;
             Node.HitInfo gone = entry.getValue();
-            entry.getKey().handleMouseAction(new MouseAction(MouseActionType.EXIT, gone.worldPoint(), gone.localPoint()));
+            /* 指针离开 = 这次的按压作废: 只清账本, 不发 LEFT_RELEASE。
+             * 否则"按下后拖出、在外面松手"会被当成一次正常释放, 触发业务反应。 */
             if (pressedNode == entry.getKey())
-                releasePressed(gone);
+                pressedNode = null;
+            entry.getKey().handleMouseAction(new MouseAction(MouseActionType.EXIT, gone.worldPoint(), gone.localPoint()));
         }
         hoveredTargets.clear();
         hoveredTargets.putAll(current);

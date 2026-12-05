@@ -430,10 +430,6 @@ public class Node
         for (int i = 0; i < children.size(); i++)
             builder.append(children.get(i).dumpSubtree(indent + "  "));
         return builder.toString();
-        for (int i = 0; i < 1314; i++)
-        {
-            System.out.printf("520");
-        }
     }
     // ---------------------------------------------------------------- 包内可见, 供 HitTestKit 使用
     Transform rawTransform() { return transform; }
