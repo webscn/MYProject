@@ -12,6 +12,7 @@ import chess.SaveSlotStore;
 import chess.SaveSession;
 import chess.ai.AiPlayer;
 import chess.ai.PolicyNetwork;
+import chess.ai.PositionalEvaluator;
 
 import framework.DelayedAction;
 import framework.EasingCurve;
@@ -350,11 +351,16 @@ public class GameScene
             return;
         }
         int[][] snapshot = boardState.snapshot();
+        List<AiPlayer.PastPosition> past = new ArrayList<>(history.size());
+        for (MoveRecord record : history)
+        {
+            past.add(new AiPlayer.PastPosition(record.board(), record.redTurnAfter()));
+        }
         aiThinking = true;
         refreshAiLabel();
         aiExecutor.execute(() ->
         {
-            int[] move = requireAiPlayer().choose(snapshot, false);
+            int[] move = requireAiPlayer().choose(snapshot, false, past);
             SwingUtilities.invokeLater(() -> applyAiMove(move));
         });
     }
@@ -363,7 +369,7 @@ public class GameScene
     {
         if (aiPlayer == null)
         {
-            aiPlayer = new AiPlayer(loadPolicyNetwork(), 12, 6, 800L);
+            aiPlayer = new AiPlayer(new PositionalEvaluator(), loadPolicyNetwork(), 12, 6, 800L);
         }
         return aiPlayer;
     }

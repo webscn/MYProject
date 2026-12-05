@@ -32,6 +32,14 @@ public final class Search
     private final int[][] moveBuffers = new int[MAX_PLY + 2][MoveGen.MAX_MOVES];
     private final int[][] scoreBuffers = new int[MAX_PLY + 2][MoveGen.MAX_MOVES];
 
+    /** 当前搜索路径上的局面哈希, 用于重复局面判和 */
+    private final long[] pathHashes = new long[MAX_PLY + 2];
+
+    /** 本局已经出现过的局面哈希（由调用方喂入）, 用于跨手判和 */
+    private long[] repeatHashes = new long[0];
+
+    private int gameRepeatCount = 0;
+
     private long nodes;
     private long deadline;
     private int bestMove;
@@ -70,8 +78,14 @@ public final class Search
     }
 
     /** Function: 迭代加深搜索，返回是否正常完成（false 表示超时中断）。 */
-    public boolean search(int maxDepth, long timeLimitMillis)
+    /** Function: 喂入本局已出现过的局面哈希（不含当前局面）；搜索中命中即按和棋 0 分处理。 */
+    public void setGameRepeatHashes(long[] hashes)
     {
+        repeatHashes = hashes == null ? new long[0] : hashes;
+        gameRepeatCount = repeatHashes.length;
+    }
+
+    public boolean search(int maxDepth, long timeLimitMillis)    {
         nodes = 0L;
         completedDepth = 0;
         bestMove = 0;
@@ -177,6 +191,35 @@ public final class Search
         return String.format("(%d,%d)->(%d,%d)", from / 9, from % 9, to / 9, to % 9);
     }
 
+    /**
+     * Function: 判当前局面是否在搜索路径上出现过（同一步方，两回合前）。
+     *
+     * <p>为什么会走循环：同分走法在纯评估下等价，引擎会在两个局面间来回磨。
+     * 把重复局面判为和（0 分），正分方就会主动避开、负分方才会求重复，循环自然消失。
+     */
+    private boolean isRepetition(int ply)
+    {
+        long hash = position.hash();
+        for (int index = ply - 2; index >= 0; index -= 2)
+        {
+            if (pathHashes[index] == hash)
+            {
+                return true;
+            }
+        }
+        if (ply > 0)
+        {
+            for (int index = 0; index < gameRepeatCount; index++)
+            {
+                if (repeatHashes[index] == hash)
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     private int negamax(int depth, int alpha, int beta, int ply)
     {
         if ((++nodes & 1023L) == 0L && System.nanoTime() > deadline)
@@ -187,6 +230,11 @@ public final class Search
         {
             return evaluator.evaluate(position);
         }
+        if (isRepetition(ply))
+        {
+            return 0;
+        }
+        pathHashes[ply] = position.hash();
         if (depth <= 0)
         {
             return quiescence(alpha, beta, ply);
