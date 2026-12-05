@@ -339,17 +339,22 @@ public class GameScene
         return aiPlayer;
     }
 
-    /** Function: 策略网可选 —— 权重不在就退回纯 α-β。 */
-    /** Function: 按「D 盘权重目录优先、工作区次之」的顺序找一个可用策略网; 都找不到返回 null。 */
+    /**
+     * Function: 按「D 盘权重目录优先、工作区次之」的顺序找一个可用策略网; 都找不到返回 null。
+     *
+     * <p>优先级 v2 &gt; v3 &gt; v1: 在 val_mg 的 8000 样本上 v2 的 top1 是 23.19%、平均名次 6.7,
+     * v3 是 22.94%、7.0; 根排序节点数 v2 也比 v3 少 (start 567,770 vs 700,829,
+     * midgame 149,396 vs 164,936)。两项指标都是 v2 略优, 所以默认用 v2。
+     */
     private static PolicyNetwork loadPolicyNetwork()
     {
         String[] candidates =
         {
-            "D:/xq_work/checkpoints/policy_v3.bin",
             "D:/xq_work/checkpoints/policy_v2.bin",
+            "D:/xq_work/checkpoints/policy_v3.bin",
             "D:/xq_work/checkpoints/policy_v1.bin",
-            "_work/checkpoints/policy_v3.bin",
             "_work/checkpoints/policy_v2.bin",
+            "_work/checkpoints/policy_v3.bin",
             "_work/checkpoints/policy_v1.bin"
         };
         for (String candidate : candidates)

@@ -284,8 +284,14 @@ public final class Position
             {
                 continue;
             }
-            int legR = r + HORSE_LEG_DR[k];
-            int legC = c + HORSE_LEG_DC[k];
+            // 马腿是「马自己」旁边那一格, 必须从候选马的位置(row,col)推, 不能从目标格(r,c)推;
+            // 从目标格推时, 目标在第 0 行会把马腿算到第 -1 行, 直接越界。
+            int legR = row + HORSE_LEG_DR[k];
+            int legC = col + HORSE_LEG_DC[k];
+            if (!inside(legR, legC))
+            {
+                continue;
+            }
             if (cells[legR * COLS + legC] == EMPTY)
             {
                 return true;
