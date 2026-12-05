@@ -48,21 +48,21 @@ public class SaveSession
     }
 
     /** 新局: 占一个空号并立刻存一次 */
-    public void startNewRecord(int[][] board, boolean redTurn, List<MoveRecord> history)
+    public void startNewRecord(int[][] board, boolean redTurn, List<MoveRecord> history, boolean aiGame)
     {
         currentSlot = SaveSlotStore.nextFreeSlot();
-        snapshot(board, redTurn, history);
+        snapshot(board, redTurn, history, aiGame);
     }
 
     /** 当前号为 0(还没开局)时静默跳过 */
-    public void snapshot(int[][] board, boolean redTurn, List<MoveRecord> history)
+    public void snapshot(int[][] board, boolean redTurn, List<MoveRecord> history, boolean aiGame)
     {
         if (currentSlot <= 0)
         {
             return;
         }
         SaveSlotStore.save(currentSlot, new SaveSlotStore.Snapshot(copy(board), redTurn, user,
-                System.currentTimeMillis(), new ArrayList<>(history)));
+                System.currentTimeMillis(), new ArrayList<>(history), aiGame));
     }
 
     private static int[][] copy(int[][] source)

@@ -117,7 +117,8 @@ public class SaveScene
                 continue;
             }
             slots.add(slot);
-            addRow("存档 " + slot + " · " + (snapshot.redTurn() ? "红先" : "黑先"),
+            addRow("存档 " + slot + (snapshot.aiGame() ? " · 人机" : " · 双人") + " · "
+                            + (snapshot.redTurn() ? "红先" : "黑先"),
                     SaveSlotStore.formatSavedAt(snapshot.savedAt()) + " · 第 " + snapshot.history().size() + " 手");
         }
         int row = slots.indexOf(saves.getCurrentSlot());

@@ -16,7 +16,7 @@ import java.util.TreeMap;
  *  <p>Caller: GameRuntime(存档列表/进退对局) */
 public final class SaveSlotStore
 {
-    public static final int VERSION = 3;
+    public static final int VERSION = 4;
     public static final int MAX_SLOT = 99;
     private static final Path DIR = Paths.get("saves");
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("MM-dd HH:mm").withZone(ZoneId.systemDefault());
@@ -26,8 +26,9 @@ public final class SaveSlotStore
     }
 
     /** Function: 一局棋的最小真值集; board 编码与 boardData 一致(0 空, 1-16 红, 17-32 黑)
-     *  <p>history: 逐手记录, 读档后棋谱与回档都靠它; 旧档没有该段时为空表 */
-    public record Snapshot(int[][] board, boolean redTurn, String user, long savedAt, List<MoveRecord> history)
+     *  <p>aiGame: 这档是不是人机局(玩家执红, AI 执黑); v3 及更早的档没有该字段, 读出来按双人局(false)处理 */
+    public record Snapshot(int[][] board, boolean redTurn, String user, long savedAt, List<MoveRecord> history,
+                           boolean aiGame)
     {
     }
 
@@ -86,6 +87,7 @@ public final class SaveSlotStore
             String user = "";
             long savedAt = 0;
             boolean redTurn = true;
+            boolean aiGame = false;
             int expectedMoves = -1;
             int[][] board = null;
             Map<Integer, String> moveLines = new TreeMap<>();
@@ -111,6 +113,9 @@ public final class SaveSlotStore
                         break;
                     case "redTurn":
                         redTurn = Boolean.parseBoolean(value);
+                        break;
+                    case "ai":
+                        aiGame = "1".equals(value) || "true".equalsIgnoreCase(value);
                         break;
                     case "moves":
                         expectedMoves = parseInt(value, -1);
@@ -150,7 +155,7 @@ public final class SaveSlotStore
                 history.add(record);
                 index++;
             }
-            return new Snapshot(board, redTurn, user, savedAt, history);
+            return new Snapshot(board, redTurn, user, savedAt, history, aiGame);
         }
         catch (IOException | RuntimeException e)
         {
@@ -166,6 +171,7 @@ public final class SaveSlotStore
         text.append("savedAt=").append(snapshot.savedAt()).append('\n');
         text.append("moves=").append(snapshot.history().size()).append('\n');
         text.append("redTurn=").append(snapshot.redTurn()).append('\n');
+        text.append("ai=").append(snapshot.aiGame() ? 1 : 0).append('\n');
         text.append("board=").append(boardText(snapshot.board())).append('\n');
         for (int i = 0; i < snapshot.history().size(); i++)
         {

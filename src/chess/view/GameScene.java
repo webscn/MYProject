@@ -301,7 +301,7 @@ public class GameScene
     /** 离开对局时: 先存盘, 再清掉提示层 */
     private void onExitSnapshot()
     {
-        saves.snapshot(boardState.snapshot(), boardState.isRedTurn(), history);
+        saves.snapshot(boardState.snapshot(), boardState.isRedTurn(), history, aiEnabled);
         clearHints();
     }
 
@@ -459,16 +459,27 @@ public class GameScene
     /** 从存档页点"新游戏": 占空号 + 立刻存一次 + 进对局 */
     public void startNewGame()
     {
-        reset();
-        saves.startNewRecord(boardState.snapshot(), boardState.isRedTurn(), history);
-        scenes.switchTo(NAME, new FadeTransition(12, 2, 12));
+        beginNewGame(false);
     }
 
     /** 从菜单点"人机对战": 占空号 + 开 AI（AI 执黑, 玩家执红）。 */
     public void startAiGame()
     {
-        startNewGame();
-        setAiEnabled(true);
+        beginNewGame(true);
+    }
+
+    /**
+     * Function: 新开一局并按入口决定对局模式。
+     *
+     * <p>{@link #reset()} 会把 aiEnabled 清成 false(避免上一局的 AI 残留到双人局),
+     * 所以模式必须在 reset 之后立刻按入口重置, 再落盘, 否则存档会把人机局记成双人局。
+     */
+    private void beginNewGame(boolean aiGame)
+    {
+        reset();
+        aiEnabled = aiGame;
+        saves.startNewRecord(boardState.snapshot(), boardState.isRedTurn(), history, aiEnabled);
+        scenes.switchTo(NAME, new FadeTransition(12, 2, 12));
     }
 
     /** 从存档页点某一行: 接管号位 + 载入棋盘与棋谱 + 进对局 */
@@ -482,6 +493,7 @@ public class GameScene
         history.clear();
         history.addAll(snapshot.history());
         rebuildMoveList();
+        setAiEnabled(snapshot.aiGame());
         scenes.switchTo(NAME, new FadeTransition(12, 2, 12));
         maybeRunAiTurn();
     }
@@ -732,7 +744,7 @@ public class GameScene
         clearHints();
         placePieces(before, redTurn);
         rebuildMoveList();
-        saves.snapshot(boardState.snapshot(), boardState.isRedTurn(), history);
+        saves.snapshot(boardState.snapshot(), boardState.isRedTurn(), history, aiEnabled);
         // 回档可能正好停在黑方回合, 这里必须重新触发, 否则 AI 永远不动。
         maybeRunAiTurn();
     }
