@@ -7,6 +7,9 @@ import java.util.Map;
 import java.util.function.Consumer;
 public class InputRouter
 {
+    /** Function: 焦点调试开关 —— 加 -Dfocus.debug 启动时只求值一次, 平时零开销。 */
+    private static final boolean DEBUG_FOCUS = Boolean.getBoolean("focus.debug");
+
     private static InputRouter router = null;
     private InputRouter()
     {
@@ -163,7 +166,7 @@ public class InputRouter
 
             case LEFT_PRESS:
 
-                if (System.getProperty("focus.debug") != null)
+                if (DEBUG_FOCUS)
                 {
                     StringBuilder sb = new StringBuilder("[focus] point=(").append(mouseAction.x()).append(",").append(mouseAction.y()).append(") chain=[");
                     for (Node.HitInfo info : chain)

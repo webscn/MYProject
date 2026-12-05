@@ -14,7 +14,7 @@ public class ChessApp
         (
             () ->
             {
-                JFrame frame = new JFrame("Node Scale+Move Test");
+                JFrame frame = new JFrame("中国象棋");
                 frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
                 frame.setSize(830, 700);
                 GameRuntime.initialize();

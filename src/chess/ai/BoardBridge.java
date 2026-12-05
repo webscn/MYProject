@@ -33,12 +33,9 @@ public final class BoardBridge
         {
             for (int col = 0; col < 9; col++)
             {
-                int id = board[row][col];
-                if (id == 0)
-                {
-                    continue;
-                }
-                position.set(row * 9 + col, toEngineCode(id));
+                // 空格也要显式写入 0，把 Position 构造时带进来的开局残子清掉，
+                // 否则吃过/走掉的棋子会在引擎棋盘上残留，搜出起点为空的非法着法。
+                position.set(row * 9 + col, toEngineCode(board[row][col]));
             }
         }
         position.setSide(redTurn ? Position.RED : Position.BLACK);

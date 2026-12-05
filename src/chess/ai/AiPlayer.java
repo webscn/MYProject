@@ -12,14 +12,25 @@ public final class AiPlayer
     private final int rootCandidates;
     private final int maxDepth;
     private final long timeLimitMillis;
+    private final int valueBlend;
+    private final int valueBudget;
 
     public AiPlayer(Evaluator evaluator, PolicyNetwork policyNetwork, int rootCandidates, int maxDepth, long timeLimitMillis)
+    {
+        this(evaluator, policyNetwork, rootCandidates, maxDepth, timeLimitMillis, 50, 16);
+    }
+
+    /** Function: 可配置价值头混合比例（百分比）与每次决策的估值次数预算。 */
+    public AiPlayer(Evaluator evaluator, PolicyNetwork policyNetwork, int rootCandidates, int maxDepth,
+                    long timeLimitMillis, int valueBlend, int valueBudget)
     {
         this.evaluator = evaluator;
         this.policyNetwork = policyNetwork;
         this.rootCandidates = rootCandidates;
         this.maxDepth = maxDepth;
         this.timeLimitMillis = timeLimitMillis;
+        this.valueBlend = valueBlend;
+        this.valueBudget = valueBudget;
     }
 
     /** Function: 用默认子力评估的快捷构造。 */
@@ -50,7 +61,7 @@ public final class AiPlayer
         }
         if (policyNetwork != null)
         {
-            search.withPolicy(policyNetwork, rootCandidates);
+            search.withPolicy(policyNetwork, rootCandidates).withValue(valueBlend, valueBudget);
         }
         search.search(maxDepth, timeLimitMillis);
         int move = search.bestMove();
@@ -84,7 +95,7 @@ public final class AiPlayer
         Search search = new Search(position, evaluator);
         if (policyNetwork != null)
         {
-            search.withPolicy(policyNetwork, rootCandidates);
+            search.withPolicy(policyNetwork, rootCandidates).withValue(valueBlend, valueBudget);
         }
         long started = System.nanoTime();
         search.search(maxDepth, timeLimitMillis);

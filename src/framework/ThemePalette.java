@@ -51,7 +51,8 @@ public class ThemePalette
         Map.entry(32, new Color(0x8E, 0xB2, 0xC9)),
         Map.entry(33, new Color(0x5E, 0x81, 0x99)),
         Map.entry(34, new Color(0x8A, 0x6E, 0x6F)),
-        Map.entry(35, new Color(0x4C, 0x5A, 0x6E))
+        Map.entry(35, new Color(0x4C, 0x5A, 0x6E)),
+        Map.entry(36, new Color(0xC9, 0xA8, 0x8C, 76))
     );
     private static Map<Integer,Font> fontMap = Map.ofEntries
     (

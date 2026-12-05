@@ -28,7 +28,7 @@ public class GameRuntime implements AppBinding.RootProvider
         AppBinding.install(this);
 
         GameScene game = new GameScene(scenes, saves);
-        MenuScene menu = new MenuScene(scenes);
+        MenuScene menu = new MenuScene(scenes, game);
         LoginScene login = new LoginScene(scenes, saves);
         SaveScene save = new SaveScene(scenes, saves, game);
 

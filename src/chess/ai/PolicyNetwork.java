@@ -13,16 +13,20 @@ import java.io.InputStream;
  *   stem  conv3x3 15->C, relu
  *   4 x   [conv3x3 C->C, relu, conv3x3 C->C, add, relu]
  *   head  conv1x1 C->16, relu, flatten(1440), linear -> 4500 logits
+ *   value conv1x1 C->16, relu, flatten(1440), linear -> tanh（仅版本 2）
  * </pre>
  * 权重文件里的 BN 已在导出时折进卷积，所以这里没有 BN。
  */
 public final class PolicyNetwork
 {
     private static final byte[] MAGIC = {'X', 'Q', 'N', 'W'};
-    private static final int VERSION = 1;
+    private static final int VERSION_POLICY_ONLY = 1;
+    private static final int VERSION_DUAL = 2;
     private static final int ACTION_SPACE = 4500;
     private static final int HEAD_CHANNELS = 16;
     private static final int PLANES = 15;
+    /** tanh 输出换算回分值的比例，与训练脚本 --value-scale 一致。 */
+    private static final int VALUE_SCALE = 600;
 
     private final int channels;
     private final int blocks;
@@ -40,19 +44,27 @@ public final class PolicyNetwork
     private final float[] linearWeights;
     private final float[] linearBias;
 
+    private final float[] valueWeights;
+    private final float[] valueBias;
+    private final float[] valueLinearWeights;
+    private final float[] valueLinearBias;
+
     // 复用的中间缓冲，避免每次推理都分配
     private final float[] input = new float[PLANES * 90];
     private final float[] stemOut;
     private final float[] scratchA;
     private float[] scratchB;
     private final float[] headOut = new float[HEAD_CHANNELS * 90];
+    private final float[] valueOut = new float[HEAD_CHANNELS * 90];
 
     private PolicyNetwork(int channels, int blocks,
                           float[] stemWeights, float[] stemBias,
                           float[][] blockWeightA, float[][] blockBiasA,
                           float[][] blockWeightB, float[][] blockBiasB,
                           float[] headWeights, float[] headBias,
-                          float[] linearWeights, float[] linearBias)
+                          float[] linearWeights, float[] linearBias,
+                          float[] valueWeights, float[] valueBias,
+                          float[] valueLinearWeights, float[] valueLinearBias)
     {
         this.channels = channels;
         this.blocks = blocks;
@@ -66,9 +78,18 @@ public final class PolicyNetwork
         this.headBias = headBias;
         this.linearWeights = linearWeights;
         this.linearBias = linearBias;
+        this.valueWeights = valueWeights;
+        this.valueBias = valueBias;
+        this.valueLinearWeights = valueLinearWeights;
+        this.valueLinearBias = valueLinearBias;
         this.stemOut = new float[channels * 90];
         this.scratchA = new float[channels * 90];
         this.scratchB = new float[channels * 90];
+    }
+
+    /** Function: 一次前向的结果。value 为红方视角的 tanh 值，纯策略网为 0。 */
+    public record Inference(float[] logits, float value)
+    {
     }
 
     public static PolicyNetwork load(String path) throws IOException
@@ -86,22 +107,23 @@ public final class PolicyNetwork
                 }
             }
             int version = readIntLittleEndian(in);
-            if (version != VERSION)
+            if (version != VERSION_POLICY_ONLY && version != VERSION_DUAL)
             {
                 throw new IOException("权重文件版本不支持: " + version);
             }
             int tensorCount = readIntLittleEndian(in);
-            if (tensorCount < 6)
+            int extra = version == VERSION_DUAL ? 2 : 0;
+            if (tensorCount < 6 + extra)
             {
                 throw new IOException("权重文件张量数过少: " + tensorCount);
             }
 
             Tensor stem = readTensor(in);
-            requireShape(stem, "stem", new int[]{-1, 15, 3, 3});
+            requireShape(stem, "stem", new int[]{-1, PLANES, 3, 3});
             int channels = stem.dims[0];
-            // 张量构成：stem 1 个 + 每个残差块 2 个 + 策略头 conv 1 个 + 全连接 1 个
-            int blocks = (tensorCount - 3) / 2;
-            if (blocks < 1 || blocks * 2 + 3 != tensorCount)
+            // 张量构成：stem + 每个残差块 2 个 + 策略头 conv/linear + [价值头 conv/linear]
+            int blocks = (tensorCount - 3 - extra) / 2;
+            if (blocks < 1 || blocks * 2 + 3 + extra != tensorCount)
             {
                 throw new IOException("权重文件张量数无法解析: " + tensorCount);
             }
@@ -127,8 +149,25 @@ public final class PolicyNetwork
             Tensor linear = readTensor(in);
             requireShape(linear, "head.linear", new int[]{ACTION_SPACE, HEAD_CHANNELS * 90});
 
+            float[] valueWeights = null;
+            float[] valueBias = null;
+            float[] valueLinearWeights = null;
+            float[] valueLinearBias = null;
+            if (extra == 2)
+            {
+                Tensor valueConv = readTensor(in);
+                requireShape(valueConv, "value.conv", new int[]{HEAD_CHANNELS, channels, 1, 1});
+                Tensor valueLinear = readTensor(in);
+                requireShape(valueLinear, "value.linear", new int[]{1, HEAD_CHANNELS * 90});
+                valueWeights = valueConv.data;
+                valueBias = valueConv.bias;
+                valueLinearWeights = valueLinear.data;
+                valueLinearBias = valueLinear.bias;
+            }
+
             return new PolicyNetwork(channels, blocks, stem.data, stem.bias,
-                    weightA, biasA, weightB, biasB, head.data, head.bias, linear.data, linear.bias);
+                    weightA, biasA, weightB, biasB, head.data, head.bias, linear.data, linear.bias,
+                    valueWeights, valueBias, valueLinearWeights, valueLinearBias);
         }
     }
 
@@ -142,8 +181,23 @@ public final class PolicyNetwork
         return blocks;
     }
 
-    /** Function: 前向推理，返回 4500 维策略 logits。 */
+    public boolean hasValue()
+    {
+        return valueWeights != null;
+    }
+
+    /** Function: 前向推理，返回 4500 维策略 logits（价值头可忽略）。 */
     public float[] forward(Position position)
+    {
+        return infer(position).logits();
+    }
+
+    /**
+     * Function: 一次前向同时给出策略 logits 与价值。
+     *
+     * <p>价值是红方视角的 tanh 值；{@code needPolicy=false} 时跳过 4500 维全连接，纯估值更快。
+     */
+    public Inference infer(Position position, boolean needPolicy)
     {
         encode(position);
         convolve(input, stemOut, stemWeights, stemBias, PLANES, channels, 1, true);
@@ -162,8 +216,41 @@ public final class PolicyNetwork
             scratchB = swap;
         }
 
-        convolve(current, headOut, headWeights, headBias, channels, HEAD_CHANNELS, 0, true);
-        return linear();
+        float value = 0f;
+        if (needPolicy)
+        {
+            convolve(current, headOut, headWeights, headBias, channels, HEAD_CHANNELS, 0, true);
+        }
+        if (hasValue())
+        {
+            convolve(current, valueOut, valueWeights, valueBias, channels, HEAD_CHANNELS, 0, true);
+            value = valueLinear();
+        }
+        return new Inference(needPolicy ? linear() : null, value);
+    }
+
+    /** Function: 默认两个头都要。 */
+    public Inference infer(Position position)
+    {
+        return infer(position, true);
+    }
+
+    /** Function: 用价值头评估局面，返回行棋方视角的分（1 分 = 0.01 兵）。 */
+    public int evaluate(Position position)
+    {
+        float red = infer(position, false).value();
+        float signed = position.side() == Position.RED ? red : -red;
+        return Math.round(signed * VALUE_SCALE);
+    }
+
+    private float valueLinear()
+    {
+        float sum = valueLinearBias[0];
+        for (int i = 0; i < valueOut.length; i++)
+        {
+            sum += valueLinearWeights[i] * valueOut[i];
+        }
+        return (float) Math.tanh(sum);
     }
 
     /** Function: 把棋盘编码成 15 张 10x9 平面，顺序与训练脚本一致。 */

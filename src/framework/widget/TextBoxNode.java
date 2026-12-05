@@ -4,7 +4,6 @@ import framework.EasingCurve;
 import framework.Element;
 import framework.Focusable;
 import framework.KeyInputable;
-import framework.MouseAction;
 import framework.Node;
 import framework.Vec2;
 import framework.ThemePalette;

@@ -73,8 +73,8 @@ public class SaveScene
         Node card = new Node();
         card.setSize(new Vec2(400, 460));
         card.setPosition(new Vec2(215, 120));
-        card.addElement(new ShapeElement(new Rectangle(0, 0, 400, 460), 21));
-        UiAssembly.addCardBorder(card, 400, 460);
+        card.addElement(new ShapeElement(UiFactory.createRoundedRect(400, 460), 21));
+        UiAssembly.addRoundedCardBorder(card, 400, 460);
         saveRoot.addChild(card);
 
         UiFactory.createLabel(card, "存 档", 200, 56, 16);

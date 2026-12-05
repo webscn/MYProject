@@ -14,8 +14,6 @@ import framework.fx.ParticleField;
 import framework.widget.ShapeElement;
 import framework.widget.TextBoxNode;
 
-import java.awt.Rectangle;
-
 /** Function: 登录场景 —— 账号/密码输入, 结果写进 SaveSession 的当前用户。
  *  <p>Caller: GameRuntime 组装时 new 一次并注册到 SceneManager */
 public class LoginScene
@@ -34,8 +32,8 @@ public class LoginScene
         Node card = new Node();
         card.setSize(new Vec2(400, 380));
         card.setPosition(new Vec2(215, 150));
-        card.addElement(new ShapeElement(new Rectangle(0, 0, 400, 380), 21));
-        UiAssembly.addCardBorder(card, 400, 380);
+        card.addElement(new ShapeElement(UiFactory.createRoundedRect(400, 380), 21));
+        UiAssembly.addRoundedCardBorder(card, 400, 380);
         loginRoot.addChild(card);
 
         UiFactory.createLabel(card, "登 录", 200, 60, 16);

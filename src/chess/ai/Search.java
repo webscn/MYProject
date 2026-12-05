@@ -50,6 +50,11 @@ public final class Search
     private int rootCandidateLimit;
     private float[] rootLogits;
 
+    /** 价值头混合比例（百分比）与每次搜索的估值预算，避免手写前向拖垮 NPS。 */
+    private int valueBlend = 50;
+    private int valueBudget = 16;
+    private int valueLeft;
+
     private static final class TimeUp extends RuntimeException
     {
         TimeUp()
@@ -77,6 +82,28 @@ public final class Search
         return this;
     }
 
+    /** Function: 配置价值头混合；blend<=0 或 budget<=0 表示关闭，退回纯手写评估。 */
+    public Search withValue(int blendPercent, int budget)
+    {
+        this.valueBlend = Math.max(0, Math.min(100, blendPercent));
+        this.valueBudget = Math.max(0, budget);
+        return this;
+    }
+
+    /** Function: 叶节点评估；预算内混入网络价值，超出预算用原评估器。 */
+    private int evaluatedScore(int ply)
+    {
+        int hand = evaluator.evaluate(position);
+        if (ply < 2 || valueBlend <= 0 || valueLeft <= 0
+                || policyNetwork == null || !policyNetwork.hasValue())
+        {
+            return hand;
+        }
+        valueLeft--;
+        int network = policyNetwork.evaluate(position);
+        return (hand * (100 - valueBlend) + network * valueBlend) / 100;
+    }
+
     /** Function: 迭代加深搜索，返回是否正常完成（false 表示超时中断）。 */
     /** Function: 喂入本局已出现过的局面哈希（不含当前局面）；搜索中命中即按和棋 0 分处理。 */
     public void setGameRepeatHashes(long[] hashes)
@@ -90,6 +117,7 @@ public final class Search
         completedDepth = 0;
         bestMove = 0;
         bestScore = 0;
+        valueLeft = valueBudget;
         rootLogits = policyNetwork == null ? null : policyNetwork.forward(position);
         deadline = timeLimitMillis > 0
                 ? System.nanoTime() + timeLimitMillis * 1_000_000L
@@ -228,7 +256,7 @@ public final class Search
         }
         if (ply >= MAX_PLY)
         {
-            return evaluator.evaluate(position);
+            return evaluatedScore(ply);
         }
         if (isRepetition(ply))
         {
@@ -294,8 +322,15 @@ public final class Search
         {
             int move = moves[i];
             int captured = position.make(move);
-            int score = -negamax(depth - 1, -beta, -alpha, ply + 1);
-            position.unmake(move, captured);
+            int score;
+            try
+            {
+                score = -negamax(depth - 1, -beta, -alpha, ply + 1);
+            }
+            finally
+            {
+                position.unmake(move, captured);
+            }
 
             if (score > best)
             {
@@ -330,13 +365,13 @@ public final class Search
         }
         if (ply >= MAX_PLY - 1)
         {
-            return evaluator.evaluate(position);
+            return evaluatedScore(ply);
         }
 
         boolean inCheck = position.isChecked(position.side());
         if (!inCheck)
         {
-            int standPat = evaluator.evaluate(position);
+            int standPat = evaluatedScore(ply);
             if (standPat >= beta)
             {
                 return standPat;
@@ -365,8 +400,15 @@ public final class Search
                 continue;
             }
             int captured = position.make(move);
-            int score = -quiescence(-beta, -alpha, ply + 1);
-            position.unmake(move, captured);
+            int score;
+            try
+            {
+                score = -quiescence(-beta, -alpha, ply + 1);
+            }
+            finally
+            {
+                position.unmake(move, captured);
+            }
             searched++;
 
             if (score > alpha)

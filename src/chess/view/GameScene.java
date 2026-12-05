@@ -95,7 +95,6 @@ public class GameScene
     private volatile boolean aiEnabled = false;
     private volatile boolean aiThinking = false;
     private AiPlayer aiPlayer;
-    private Node aiToggleLabel;
     private final ExecutorService aiExecutor = Executors.newSingleThreadExecutor(task ->
     {
         Thread thread = new Thread(task, "chess-ai");
@@ -142,7 +141,7 @@ public class GameScene
         resultPlate.setSize(new Vec2(0, 0));
         resultPlate.setPosition(new Vec2(resultLayer.getSize().x() / 2.0 - 160, resultLayer.getSize().y() / 2.0 - 40));
         resultPlate.addElement(new ShapeElement(UiFactory.createRoundedRect(320, 80), 4));
-        UiAssembly.addCardBorder(resultPlate, 320, 80);
+        UiAssembly.addRoundedCardBorder(resultPlate, 320, 80);
         resultLayer.addChild(resultPlate);
         resultText = new Node();
         resultText.setSize(new Vec2(0, 0));
@@ -169,10 +168,10 @@ public class GameScene
         attachFocusReaction();
 
         Node notationCard = new Node();
-        notationCard.setSize(new Vec2(200, 560));
-        notationCard.setPosition(new Vec2(608, 36));
-        notationCard.addElement(new ShapeElement(UiFactory.createRoundedRect(200, 560), 21));
-        UiAssembly.addCardBorder(notationCard, 200, 560);
+        notationCard.setSize(new Vec2(200, 630));
+        notationCard.setPosition(new Vec2(604, 26));
+        notationCard.addElement(new ShapeElement(UiFactory.createRoundedRect(200, 630), 21));
+        UiAssembly.addRoundedCardBorder(notationCard, 200, 630);
         root.addChild(notationCard);
         UiFactory.createLabel(notationCard, "棋 谱", 100, 30, 16);
         moveList = new ScrollView(180, 490, MOVE_ROW_HEIGHT / 2.0);
@@ -181,7 +180,7 @@ public class GameScene
         notationCard.addChild(moveList);
         Button menuBtn = new Button();
         menuBtn.setSize(new Vec2(120, 40));
-        menuBtn.setPosition(new Vec2(648, 656));
+        menuBtn.setPosition(new Vec2(40, 570));
         menuBtn.setClipFromElementShapes();
         menuBtn.setStateElements
         (
@@ -198,30 +197,8 @@ public class GameScene
                 scene.requestExit();
             }
         });
-        root.addChild(menuBtn);
+        notationCard.addChild(menuBtn);
         UiFactory.createLabel(menuBtn, "返回菜单", 60, 20, 15);
-        Button aiToggle = new Button();
-        aiToggle.setSize(new Vec2(120, 40));
-        aiToggle.setPosition(new Vec2(648, 610));
-        aiToggle.setClipFromElementShapes();
-        aiToggle.setStateElements
-        (
-            new ShapeElement(UiFactory.createRoundedRect(120, 40), 1),
-            new ShapeElement(UiFactory.createRoundedRect(120, 40), 3),
-            new ShapeElement(UiFactory.createRoundedRect(120, 40), 2)
-        );
-        UiFactory.pressScale(aiToggle, 120, 40);
-        aiToggle.addMouseReaction(action ->
-        {
-            if (action.action() == MouseActionType.CLICK)
-            {
-                SoundPlayer.getInstance().playSlot(SoundPlayer.FILE_CLICK);
-                setAiEnabled(!aiEnabled);
-            }
-        });
-        root.addChild(aiToggle);
-        aiToggleLabel = UiFactory.createLabel(aiToggle, "", 60, 20, 15);
-        refreshAiLabel();
         scene.setExitRequest(() -> scenes.switchTo(MenuScene.NAME, new FadeTransition(12, 2, 12)));
         scene.setOnReset(this::reset);
         scene.setOnExit(this::onExitSnapshot);
@@ -301,6 +278,7 @@ public class GameScene
     /** 重开一局(不动存档号位); 场景 reset 也指这里 */
     public void reset()
     {
+        aiEnabled = false;
         InputRouter.getInstance().setFocused(null);
         presentFocused = null;
         clearHints();
@@ -320,7 +298,6 @@ public class GameScene
     public void setAiEnabled(boolean enabled)
     {
         aiEnabled = enabled;
-        refreshAiLabel();
         if (enabled)
         {
             maybeRunAiTurn();
@@ -330,17 +307,6 @@ public class GameScene
     public boolean isAiEnabled()
     {
         return aiEnabled;
-    }
-
-    private void refreshAiLabel()
-    {
-        if (aiToggleLabel == null)
-        {
-            return;
-        }
-        String text = aiThinking ? "AI 思考中" : (aiEnabled ? "AI 对局:开" : "AI 对局:关");
-        aiToggleLabel.clearElements();
-        aiToggleLabel.addElement(new TextElement(new TextLayout(text, new Vec2(0, 0)), 15));
     }
 
     /** Function: 轮到 AI 且未在思考时, 起一个后台任务算一步。 */
@@ -357,7 +323,6 @@ public class GameScene
             past.add(new AiPlayer.PastPosition(record.board(), record.redTurnAfter()));
         }
         aiThinking = true;
-        refreshAiLabel();
         aiExecutor.execute(() ->
         {
             int[] move = requireAiPlayer().choose(snapshot, false, past);
@@ -380,8 +345,10 @@ public class GameScene
     {
         String[] candidates =
         {
+            "D:/xq_work/checkpoints/policy_v3.bin",
             "D:/xq_work/checkpoints/policy_v2.bin",
             "D:/xq_work/checkpoints/policy_v1.bin",
+            "_work/checkpoints/policy_v3.bin",
             "_work/checkpoints/policy_v2.bin",
             "_work/checkpoints/policy_v1.bin"
         };
@@ -408,7 +375,6 @@ public class GameScene
     private void applyAiMove(int[] move)
     {
         aiThinking = false;
-        refreshAiLabel();
         if (move == null || !aiEnabled || gameOver || boardState.isRedTurn())
         {
             return;
@@ -423,6 +389,13 @@ public class GameScene
         reset();
         saves.startNewRecord(boardState.snapshot(), boardState.isRedTurn(), history);
         scenes.switchTo(NAME, new FadeTransition(12, 2, 12));
+    }
+
+    /** 从菜单点"人机对战": 占空号 + 开 AI（AI 执黑, 玩家执红）。 */
+    public void startAiGame()
+    {
+        startNewGame();
+        setAiEnabled(true);
     }
 
     /** 从存档页点某一行: 接管号位 + 载入棋盘与棋谱 + 进对局 */

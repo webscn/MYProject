@@ -7,6 +7,7 @@ import framework.MouseActionType;
 import framework.Node;
 import framework.Vec2;
 import framework.fx.GridRevealOverlay;
+import framework.UiFactory;
 import framework.widget.LineElement;
 import framework.widget.ShapeElement;
 import framework.widget.TextElement;
@@ -55,7 +56,7 @@ public class ChessBoardNode extends Node implements Clickable
 
     private void buildElements(int w, int h)
     {
-        addElement(new ShapeElement(new java.awt.Rectangle.Double(0, 0, w, h), 4));
+        addElement(new ShapeElement(UiFactory.createRoundedRect(w, h), 4));
         for (int r = 0; r < 10; r++)
         {
             createGridLine(cellCenterX(0), cellCenterY(r) + 0.5, cellCenterX(8), cellCenterY(r) + 0.5);
