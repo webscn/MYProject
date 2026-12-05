@@ -375,21 +375,33 @@ public class GameScene
     }
 
     /** Function: 策略网可选 —— 权重不在就退回纯 α-β。 */
+    /** Function: 按「D 盘权重目录优先、工作区次之」的顺序找一个可用策略网; 都找不到返回 null。 */
     private static PolicyNetwork loadPolicyNetwork()
     {
-        java.io.File file = new java.io.File("_work/checkpoints/policy_v1.bin");
-        if (!file.isFile())
+        String[] candidates =
         {
-            return null;
-        }
-        try
+            "D:/xq_work/checkpoints/policy_v2.bin",
+            "D:/xq_work/checkpoints/policy_v1.bin",
+            "_work/checkpoints/policy_v2.bin",
+            "_work/checkpoints/policy_v1.bin"
+        };
+        for (String candidate : candidates)
         {
-            return PolicyNetwork.load(file.getPath());
+            java.io.File file = new java.io.File(candidate);
+            if (!file.isFile())
+            {
+                continue;
+            }
+            try
+            {
+                return PolicyNetwork.load(file.getPath());
+            }
+            catch (java.io.IOException exception)
+            {
+                // 坏权重不能挡住启动, 继续找下一个候选。
+            }
         }
-        catch (java.io.IOException exception)
-        {
-            return null;
-        }
+        return null;
     }
 
     /** Function: 回 EDT 落子; 棋盘已被玩家/存档改过就丢弃这次结果。 */
