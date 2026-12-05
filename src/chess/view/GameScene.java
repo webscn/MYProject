@@ -95,6 +95,14 @@ public class GameScene
     private volatile boolean aiEnabled = false;
     private volatile boolean aiThinking = false;
     private AiPlayer aiPlayer;
+    /** 棋盘版本号: 落子/重开/回档时自增, 用来丢弃属于旧局面的 AI 结果。 */
+    private long boardVersion;
+    /** AI 连续被规则拒绝的次数, 超过上限就放弃本回合, 防止无限重算。 */
+    private int aiRejectedStreak;
+    /** AI 算棋抛异常的次数, 只允许重试一次; 棋盘变化后归零。 */
+    private int aiFailureCount;
+    private static final int AI_MAX_REJECTED_STREAK = 2;
+    private static final int AI_MAX_FAILURES = 1;
     private final ExecutorService aiExecutor = Executors.newSingleThreadExecutor(task ->
     {
         Thread thread = new Thread(task, "chess-ai");
@@ -279,6 +287,9 @@ public class GameScene
     public void reset()
     {
         aiEnabled = false;
+        aiThinking = false;
+        aiRejectedStreak = 0;
+        boardVersion++;
         InputRouter.getInstance().setFocused(null);
         presentFocused = null;
         clearHints();
@@ -309,14 +320,23 @@ public class GameScene
         return aiEnabled;
     }
 
-    /** Function: 轮到 AI 且未在思考时, 起一个后台任务算一步。 */
+    /**
+     * Function: 轮到 AI 且未在思考时, 起一个后台任务算一步。
+     *
+     * <p>失效场景与对策:
+     * <ul>
+     *   <li>后台抛异常 → aiThinking 会永远停在 true, 之后再也不算棋。这里 catch 住并复位。</li>
+     *   <li>算棋期间棋盘被回档/重开 → 结果属于旧局面, 用 {@link #boardVersion} 丢弃后重算。</li>
+     * </ul>
+     */
     private void maybeRunAiTurn()
     {
-        if (!aiEnabled || aiThinking || gameOver || boardState.isRedTurn())
+        if (!aiEnabled || aiThinking || gameOver || aiExecutor.isShutdown() || boardState.isRedTurn())
         {
             return;
         }
-        int[][] snapshot = boardState.snapshot();
+        final long version = boardVersion;
+        final int[][] snapshot = boardState.snapshot();
         List<AiPlayer.PastPosition> past = new ArrayList<>(history.size());
         for (MoveRecord record : history)
         {
@@ -325,8 +345,26 @@ public class GameScene
         aiThinking = true;
         aiExecutor.execute(() ->
         {
-            int[] move = requireAiPlayer().choose(snapshot, false, past);
-            SwingUtilities.invokeLater(() -> applyAiMove(move));
+            int[] move;
+            try
+            {
+                move = requireAiPlayer().choose(snapshot, false, past);
+            }
+            catch (Throwable failure)
+            {
+                failure.printStackTrace();
+                SwingUtilities.invokeLater(() ->
+                {
+                    aiThinking = false;
+                    // 只重试一次: 引擎若在同一局面上稳定抛异常, 立刻重试会变成死循环。
+                    if (aiFailureCount++ < AI_MAX_FAILURES)
+                    {
+                        maybeRunAiTurn();
+                    }
+                });
+                return;
+            }
+            SwingUtilities.invokeLater(() -> applyAiMove(move, version));
         });
     }
 
@@ -376,16 +414,46 @@ public class GameScene
         return null;
     }
 
-    /** Function: 回 EDT 落子; 棋盘已被玩家/存档改过就丢弃这次结果。 */
-    private void applyAiMove(int[] move)
+    /**
+     * Function: 回 EDT 落子; 棋盘已被玩家/存档改过就丢弃这次结果。
+     *
+     * <p>校验两件事: ①结果是否属于当前局面(版本号); ②规则是否真的接受了这一着。
+     * 任一条不满足就重算一次, 避免「AI 想了但棋盘没动」导致之后再也不走。
+     */
+    private void applyAiMove(int[] move, long version)
     {
         aiThinking = false;
-        if (move == null || !aiEnabled || gameOver || boardState.isRedTurn())
+        if (version != boardVersion || !aiEnabled || gameOver)
+        {
+            maybeRunAiTurn();
+            return;
+        }
+        if (move == null)
         {
             return;
         }
-        logic.routeClick(move[0], move[1]);
-        logic.routeClick(move[2], move[3]);
+        int before = history.size();
+        try
+        {
+            logic.routeClick(move[0], move[1]);
+            logic.routeClick(move[2], move[3]);
+        }
+        catch (RuntimeException failure)
+        {
+            failure.printStackTrace();
+        }
+        if (history.size() != before)
+        {
+            aiRejectedStreak = 0;
+            return;
+        }
+        if (++aiRejectedStreak <= AI_MAX_REJECTED_STREAK)
+        {
+            maybeRunAiTurn();
+            return;
+        }
+        aiRejectedStreak = 0;
+        System.err.println("AI 的着法连续被规则拒绝, 放弃本回合");
     }
 
     /** 从存档页点"新游戏": 占空号 + 立刻存一次 + 进对局 */
@@ -415,6 +483,7 @@ public class GameScene
         history.addAll(snapshot.history());
         rebuildMoveList();
         scenes.switchTo(NAME, new FadeTransition(12, 2, 12));
+        maybeRunAiTurn();
     }
 
     private int[] cellIndexAt(Vec2 p)
@@ -452,6 +521,8 @@ public class GameScene
     /** Function: 走子事件的唯一处理点 —— 播动画、记谱、判终局。 */
     private void onPieceMoved(BoardState.MoveEvent move)
     {
+        boardVersion++;
+        aiFailureCount = 0;
         ChessPieceNode victim = move.capturedId() != 0 ? pieceMap.remove(move.capturedId()) : null;
         if (victim != null)
         {
@@ -564,6 +635,9 @@ public class GameScene
 
     private void placePieces(int[][] source, boolean redTurn)
     {
+        boardVersion++;
+        aiRejectedStreak = 0;
+        aiFailureCount = 0;
         gameOver = false;
         if (resultLayer != null)
         {
@@ -659,6 +733,8 @@ public class GameScene
         placePieces(before, redTurn);
         rebuildMoveList();
         saves.snapshot(boardState.snapshot(), boardState.isRedTurn(), history);
+        // 回档可能正好停在黑方回合, 这里必须重新触发, 否则 AI 永远不动。
+        maybeRunAiTurn();
     }
 
     private void rebuildMoveList()
