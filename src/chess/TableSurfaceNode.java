@@ -1,6 +1,7 @@
 package chess;
 
 import framework.Clickable;
+import framework.GlassTheme;
 import framework.MouseAction;
 import framework.Node;
 import framework.Vec2;
@@ -18,7 +19,7 @@ public class TableSurfaceNode extends Node implements Clickable
         super();
         setSize(new Vec2(width, height));
         setPosition(new Vec2(0, 0));
-        addElement(new ShapeElement(new Rectangle(0, 0, width, height), 13));
+        addElement(new ShapeElement(new Rectangle(0, 0, width, height), GlassTheme.KEY_BLACK));
     }
     public List<Consumer<MouseAction>> getReactions()
     {

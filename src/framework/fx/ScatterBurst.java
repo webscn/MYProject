@@ -21,7 +21,7 @@ public final class ScatterBurst extends OverlayAnimation
 {
     private static final int DURATION_FRAMES = 50;
     private static final int ALPHA_STEPS = 20;
-    private static final int MAX_ALPHA = 250;
+    private static final int MAX_ALPHA = 120;
     private static final double PARTICLE_RADIUS_BASE = 9.5;
     private static final double FADE_CURVE = 1.25;
     private static final double START_RADIUS_MIN = 0.52;

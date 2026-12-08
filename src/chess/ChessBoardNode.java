@@ -2,6 +2,7 @@ package chess;
 
 import framework.Clickable;
 import framework.EasingCurve;
+import framework.GameConstants;
 import framework.MouseAction;
 import framework.MouseActionType;
 import framework.Node;
@@ -22,6 +23,9 @@ public class ChessBoardNode extends Node implements Clickable
     public static final int CELL = 62;
     public static final int PAD = 26;
     public static final int MARGIN = 36;
+    /** Function: 棋盘在场景里的左上角; 棋子、提示这类挂在场景根上的世界坐标从它推出来 */
+    public static final int BOARD_X = 148;
+    public static final int BOARD_Y = 125;
     private final List<Line2D> gridLines = new ArrayList<>();
     private Vec2 mouseOnBoard = null;
     public ChessBoardNode()
@@ -30,7 +34,7 @@ public class ChessBoardNode extends Node implements Clickable
         int w = MARGIN * 2 + CELL * 8;
         int h = MARGIN * 2 + CELL * 9;
         setSize(new Vec2(w, h));
-        setPosition(new Vec2(PAD, PAD));
+        setPosition(new Vec2(BOARD_X, BOARD_Y));
         buildElements(w, h);
         addMouseReaction(this::handlePressOnBoard);
         addAnimation(new GridRevealOverlay(this::getMouseOnBoard, gridLines, 20).by(EasingCurve.EASE_OUT_QUAD));
@@ -56,7 +60,7 @@ public class ChessBoardNode extends Node implements Clickable
 
     private void buildElements(int w, int h)
     {
-        addElement(new ShapeElement(UiFactory.createRoundedRect(w, h), 4));
+        addElement(new ShapeElement(UiFactory.createRoundedRect(w, h, 16), 58));
         for (int r = 0; r < 10; r++)
         {
             createGridLine(cellCenterX(0), cellCenterY(r) + 0.5, cellCenterX(8), cellCenterY(r) + 0.5);
@@ -79,14 +83,14 @@ public class ChessBoardNode extends Node implements Clickable
         createGridLine(cellCenterX(3), cellCenterY(7), cellCenterX(5), cellCenterY(9));
         createGridLine(cellCenterX(5), cellCenterY(7), cellCenterX(3), cellCenterY(9));
         double riverY = (cellCenterY(4) + cellCenterY(5)) / 2.0;
-        addElement(new TextElement(new TextLayout("楚 河", new Vec2(cellCenterX(2), riverY)), 10));
-        addElement(new TextElement(new TextLayout("漢 界", new Vec2(cellCenterX(6), riverY)), 10));
+        addElement(new TextElement(new TextLayout("楚 河", new Vec2(cellCenterX(2), riverY)), 69));
+        addElement(new TextElement(new TextLayout("漢 界", new Vec2(cellCenterX(6), riverY)), 69));
     }
 
     private void createGridLine(double x1, double y1, double x2, double y2)
     {
         gridLines.add(new Line2D.Double(x1, y1, x2, y2));
-        addElement(new LineElement(x1, y1, x2, y2, 20, 1f));
+        addElement(new LineElement(x1, y1, x2, y2, 59, GameConstants.BOARD_GRID_LINE_WIDTH));
     }
 
     private List<Consumer<MouseAction>> reactions = new ArrayList<>();
@@ -104,7 +108,7 @@ public class ChessBoardNode extends Node implements Clickable
         }
         double dx = point.x() - cellCenterX(c);
         double dy = point.y() - cellCenterY(r);
-        if (Math.sqrt(dx * dx + dy * dy) > 31)
+        if (Math.sqrt(dx * dx + dy * dy) > GameConstants.BOARD_CELL_HIT_RADIUS)
         {
             return null;
         }

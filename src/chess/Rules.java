@@ -1,7 +1,6 @@
 package chess;
 public class Rules
 {
-
     public static boolean canReach(int[][] board, int fr, int fc, int tr, int tc)
     {
         if (fr == tr && fc == tc)
@@ -30,7 +29,7 @@ public class Rules
                 boolean red = piece < 17;
         int dr = tr - fr;
         int dc = tc - fc;
-        switch (type)
+        switch (type) // 逻辑部分由AI整合
         {
             case 0:
             {
@@ -157,7 +156,6 @@ public class Rules
         }
         return false;
     }
-
     public static boolean isLegal(int[][] board, int fr, int fc, int tr, int tc)
     {
         if (board[fr][fc] == 0 || !canReach(board, fr, fc, tr, tc))
@@ -174,17 +172,14 @@ public class Rules
         board[tr][tc] = victim;
         return !bad;
     }
-
     public static boolean isCheckmate(int[][] board, boolean red)
     {
         return isChecked(board, red) && !hasAnyLegalMove(board, red);
     }
-
     public static boolean isStalemate(int[][] board, boolean red)
     {
         return !isChecked(board, red) && !hasAnyLegalMove(board, red);
     }
-
     public static boolean hasAnyLegalMove(int[][] board, boolean red)
     {
         for (int fr = 0; fr < 10; fr++)
@@ -214,7 +209,6 @@ public class Rules
         }
         return false;
     }
-
     private static int[] generalAt(int[][] board, boolean red)
     {
         for (int r = 0; r < 10; r++)
@@ -247,7 +241,6 @@ public class Rules
         }
         return null;
     }
-
     private static boolean pathClear(int[][] board, int fr, int fc, int tr, int tc)
     {
         if (fr == tr)
@@ -272,7 +265,6 @@ public class Rules
         }
         return true;
     }
-
     private static boolean inPalace(int row, int col, boolean red)
     {
         if (col < 3 || col > 5)

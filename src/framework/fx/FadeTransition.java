@@ -15,7 +15,7 @@ import java.util.Objects;
  * 帧号语义: 第 1 帧开始变暗, 第 {@code outFrame} 帧接近全黑, 第 {@code outFrame + 1} 帧
  * 调用 {@code swap}, 之后保持 {@code holdFrame} 帧全黑, 最后 {@code inFrame} 帧淡入。
  */
-public final class FadeTransition extends OverlayAnimation
+public final class FadeTransition extends OverlayAnimation implements SwapTransition
 {
     private final long outFrame, holdFrame, inFrame;
     private Runnable swap = () -> {};

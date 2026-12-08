@@ -8,6 +8,14 @@ import javax.swing.*;
 
 public class ChessApp
 {
+    /** 三套 830x700 的界面统一按这个舞台居中摆放 */
+    public static final int STAGE_W = 830;
+    public static final int STAGE_H = 700;
+    public static final int SCREEN_W = 1080;
+    public static final int SCREEN_H = 880;
+    public static final int STAGE_X = (SCREEN_W - STAGE_W) / 2;
+    public static final int STAGE_Y = (SCREEN_H - STAGE_H) / 2;
+
     public static void main(String[] args)
     {
         SwingUtilities.invokeLater
@@ -16,7 +24,9 @@ public class ChessApp
             {
                 JFrame frame = new JFrame("中国象棋");
                 frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-                frame.setSize(830, 700);
+                frame.setSize(SCREEN_W, SCREEN_H);
+                frame.setResizable(false);
+                frame.setLocationRelativeTo(null);
                 GameRuntime.initialize();
                 JPanel canvas = new JPanel()
                 {

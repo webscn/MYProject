@@ -3,6 +3,7 @@ package chess;
 import chess.view.GameScene;
 import chess.view.LoginScene;
 import chess.view.MenuScene;
+import chess.view.NetLobbyScene;
 import chess.view.SaveScene;
 import chess.view.SceneManager;
 
@@ -31,11 +32,13 @@ public class GameRuntime implements AppBinding.RootProvider
         MenuScene menu = new MenuScene(scenes, game);
         LoginScene login = new LoginScene(scenes, saves);
         SaveScene save = new SaveScene(scenes, saves, game);
+        NetLobbyScene netLobby = new NetLobbyScene(scenes, game, saves);
 
         scenes.register(GameScene.NAME, game.scene());
         scenes.register(MenuScene.NAME, menu.scene());
         scenes.register(LoginScene.NAME, login.scene());
         scenes.register(SaveScene.NAME, save.scene());
+        scenes.register(NetLobbyScene.NAME, netLobby.scene());
         scenes.start(MenuScene.NAME);
     }
 

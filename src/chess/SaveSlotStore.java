@@ -12,13 +12,27 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
-/** Function: 存档落盘/读取: saves/slotN.sav 纯文本, 无序列化依赖, 坏档返回 null
+/** Function: 存档落盘/读取 —— 登录用户存 saves/registered/&lt;名字&gt;/slotN.sav,
+ *  未登录存 saves/unregistered/slotN.sav; 纯文本, 无序列化依赖, 坏档返回 null。
  *  <p>Caller: GameRuntime(存档列表/进退对局) */
 public final class SaveSlotStore
 {
     public static final int VERSION = 4;
     public static final int MAX_SLOT = 99;
-    private static final Path DIR = Paths.get("saves");
+    /** Function: 存档根目录 —— 打包后跟着程序走(chess.home/app/saves), 命令行跑时用当前目录的 saves。 */
+    private static Path resolveRoot()
+    {
+        String home = System.getProperty("chess.home");
+        if (home != null && !home.isEmpty())
+        {
+            return Paths.get(home).resolve("saves");
+        }
+        return Paths.get("saves");
+    }
+
+    private static final Path ROOT = resolveRoot();
+    private static final Path REGISTERED = ROOT.resolve("registered");
+    private static final Path UNREGISTERED = ROOT.resolve("unregistered");
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("MM-dd HH:mm").withZone(ZoneId.systemDefault());
 
     private SaveSlotStore()
@@ -37,9 +51,33 @@ public final class SaveSlotStore
         return TIME.format(Instant.ofEpochMilli(savedAt));
     }
 
-    private static Path slotPath(int slot)
+    /** Function: 某个用户名对应的存档目录; 空名(未登录)归 unregistered。 */
+    private static Path dirFor(String user)
     {
-        return DIR.resolve("slot" + slot + ".sav");
+        if (user == null || user.isBlank())
+        {
+            return UNREGISTERED;
+        }
+        return REGISTERED.resolve(safeName(user));
+    }
+
+    /** Function: 名字里的非法路径字符换成下划线, 防止越出存档目录。 */
+    private static String safeName(String user)
+    {
+        String trimmed = user.trim();
+        StringBuilder out = new StringBuilder(trimmed.length());
+        for (int i = 0; i < trimmed.length(); i++)
+        {
+            char c = trimmed.charAt(i);
+            out.append("\\/:*?\"<>|".indexOf(c) >= 0 || Character.isISOControl(c) ? '_' : c);
+        }
+        String name = out.toString().trim();
+        return name.isEmpty() ? "_" : name;
+    }
+
+    private static Path slotPath(int slot, String user)
+    {
+        return dirFor(user).resolve("slot" + slot + ".sav");
     }
 
     public static List<Integer> usedSlots(String user)
@@ -47,26 +85,19 @@ public final class SaveSlotStore
         List<Integer> result = new ArrayList<>();
         for (int slot = 1; slot <= MAX_SLOT; slot++)
         {
-            Snapshot snapshot = load(slot);
-            if (snapshot == null)
+            if (load(slot, user) != null)
             {
-                continue;
+                result.add(slot);
             }
-            boolean anonymous = snapshot.user() == null || snapshot.user().isEmpty();
-            if (!anonymous && user != null && !user.isEmpty() && !user.equals(snapshot.user()))
-            {
-                continue;
-            }
-            result.add(slot);
         }
         return result;
     }
 
-    public static int nextFreeSlot()
+    public static int nextFreeSlot(String user)
     {
         for (int slot = 1; slot <= MAX_SLOT; slot++)
         {
-            if (!Files.exists(slotPath(slot)))
+            if (!Files.exists(slotPath(slot, user)))
             {
                 return slot;
             }
@@ -74,9 +105,9 @@ public final class SaveSlotStore
         return 0;
     }
 
-    public static Snapshot load(int slot)
+    public static Snapshot load(int slot, String user)
     {
-        Path path = slotPath(slot);
+        Path path = slotPath(slot, user);
         if (!Files.exists(path))
         {
             return null;
@@ -84,7 +115,7 @@ public final class SaveSlotStore
         try
         {
             int version = 0;
-            String user = "";
+            String documentUser = "";
             long savedAt = 0;
             boolean redTurn = true;
             boolean aiGame = false;
@@ -106,7 +137,7 @@ public final class SaveSlotStore
                         version = parseInt(value, 0);
                         break;
                     case "user":
-                        user = value;
+                        documentUser = value;
                         break;
                     case "savedAt":
                         savedAt = parseLong(value, 0);
@@ -155,7 +186,7 @@ public final class SaveSlotStore
                 history.add(record);
                 index++;
             }
-            return new Snapshot(board, redTurn, user, savedAt, history, aiGame);
+            return new Snapshot(board, redTurn, documentUser, savedAt, history, aiGame);
         }
         catch (IOException | RuntimeException e)
         {
@@ -184,8 +215,9 @@ public final class SaveSlotStore
         }
         try
         {
-            Files.createDirectories(DIR);
-            Files.writeString(slotPath(slot), text.toString(), StandardCharsets.UTF_8);
+            Path path = slotPath(slot, snapshot.user());
+            Files.createDirectories(path.getParent());
+            Files.writeString(path, text.toString(), StandardCharsets.UTF_8);
             return true;
         }
         catch (IOException e)
@@ -194,11 +226,11 @@ public final class SaveSlotStore
         }
     }
 
-    public static boolean deleteSlot(int slot)
+    public static boolean deleteSlot(int slot, String user)
     {
         try
         {
-            return Files.deleteIfExists(slotPath(slot));
+            return Files.deleteIfExists(slotPath(slot, user));
         }
         catch (IOException e)
         {

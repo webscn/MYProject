@@ -1,6 +1,7 @@
 package framework;
 
 import framework.widget.Button;
+import framework.widget.GradientElement;
 import framework.widget.ShapeElement;
 import framework.widget.TextElement;
 import framework.widget.TextLayout;
@@ -19,6 +20,70 @@ public final class UiFactory
     public static RoundRectangle2D createRoundedRect(int w, int h)
     {
         return new RoundRectangle2D.Double(0, 0, w, h, RADIUS * 2, RADIUS * 2);
+    }
+
+    /** Function: 指定圆角的圆角矩形 —— 玻璃卡片用 32/20, 胶囊按钮用 999。 */
+    public static RoundRectangle2D createRoundedRect(int w, int h, int radius)
+    {
+        return new RoundRectangle2D.Double(0, 0, w, h, radius * 2.0, radius * 2.0);
+    }
+
+    /**
+     * Function: 玻璃按钮 —— 半透明白填充 + 亮边, 悬停变亮、按下变暗, 文字用玻璃白。
+     * 与 {@link #createButton} 的区别只在配色与圆角, 交互链路(命中/按压缩放/点击音)完全一致。
+     */
+    public static Button createGlassButton(Node parent, String label, int x, int y, int w, int h, int radius, Runnable onRelease)
+    {
+        Shape shape = createRoundedRect(w, h, radius);
+        Button b = new Button();
+        b.setSize(new Vec2(w, h));
+        b.setPosition(new Vec2(x, y));
+        b.setClipFromElementShapes();
+        b.setStateElements
+        (
+            new ShapeElement(shape, GlassTheme.KEY_FILL),
+            new ShapeElement(shape, GlassTheme.KEY_FILL_PRESSED),
+            new ShapeElement(shape, GlassTheme.KEY_FILL_HOVER)
+        );
+        pressScale(b, w, h);
+        b.addMouseReaction(action ->
+        {
+            if (action.action() == MouseActionType.CLICK)
+            {
+                SoundPlayer.getInstance().playSlot(SoundPlayer.FILE_CLICK);
+                onRelease.run();
+            }
+        });
+        parent.addChild(b);
+        createLabel(b, label, w / 2, h / 2, GlassTheme.KEY_BUTTON_TEXT);
+        return b;
+    }
+
+    /** Function: 玻璃主按钮 —— 蓝紫渐变实底 + 白字, 对应网页的 .btn-primary。 */
+    public static Button createPrimaryButton(Node parent, String label, int x, int y, int w, int h, int radius, Runnable onRelease)
+    {
+        Shape shape = createRoundedRect(w, h, radius);
+        Button b = new Button();
+        b.setSize(new Vec2(w, h));
+        b.setPosition(new Vec2(x, y));
+        b.setClipFromElementShapes();
+        b.setStateElements
+        (
+            GradientElement.primary(shape, 1.0),
+            GradientElement.primary(shape, 0.82),
+            GradientElement.primary(shape, 1.16)
+        );
+        b.addMouseReaction(action ->
+        {
+            if (action.action() == MouseActionType.CLICK)
+            {
+                SoundPlayer.getInstance().playSlot(SoundPlayer.FILE_CLICK);
+                onRelease.run();
+            }
+        });
+        parent.addChild(b);
+        createLabel(b, label, w / 2, h / 2, GlassTheme.KEY_BUTTON_TEXT);
+        return b;
     }
 
     public static Shape roundLeft(int w, int h)

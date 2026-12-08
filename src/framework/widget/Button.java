@@ -1,6 +1,7 @@
 package framework.widget;
 
 import framework.Clickable;
+import framework.Element;
 import framework.Focusable;
 import framework.MouseAction;
 import framework.Node;
@@ -61,8 +62,8 @@ public class Button extends Node implements Clickable, Focusable
                 subDirty = false;
             }
         }
-    protected ShapeElement[] subElements = new ShapeElement[ButtonState.values().length];
-        public Button setStateElements(ShapeElement... elements)
+    protected Element[] subElements = new Element[ButtonState.values().length];
+        public Button setStateElements(Element... elements)
         {
             subElements = elements;
             return this;

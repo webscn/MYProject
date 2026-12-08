@@ -26,11 +26,11 @@ public final class UiAssembly
         box.setClipFromElementShapes();
         box.setStateElements
         (
-            new ShapeElement(UiFactory.createRoundedRect(w, h), 22),
-            new ShapeElement(UiFactory.createRoundedRect(w, h), 22),
-            new ShapeElement(UiFactory.createRoundedRect(w, h), 23),
-            new ShapeElement(UiFactory.createRoundedRect(w, h), 22),
-            new ShapeElement(UiFactory.createRoundedRect(w, h), 23)
+            new ShapeElement(UiFactory.createRoundedRect(w, h, 12), GlassTheme.KEY_FILL),
+            new ShapeElement(UiFactory.createRoundedRect(w, h, 12), GlassTheme.KEY_FILL_PRESSED),
+            new ShapeElement(UiFactory.createRoundedRect(w, h, 12), GlassTheme.KEY_FILL_HOVER),
+            new ShapeElement(UiFactory.createRoundedRect(w, h, 12), GlassTheme.KEY_FILL_HOVER),
+            new ShapeElement(UiFactory.createRoundedRect(w, h, 12), GlassTheme.KEY_BORDER)
         );
         box.addMouseReaction(action ->
         {
@@ -45,19 +45,19 @@ public final class UiAssembly
     /** 圆角卡片描边: 四条半透明边线, 主题色 19 (仅用于直角卡片) */
     public static void addCardBorder(Node card, int w, int h)
     {
-        card.addElement(new LineElement(0.5, 0.5, w - 0.5, 0.5, 19, 1f, 0.30f));
-        card.addElement(new LineElement(0.5, 0.5, 0.5, h - 0.5, 19, 1f, 0.30f));
-        card.addElement(new LineElement(w - 0.5, 0.5, w - 0.5, h - 0.5, 19, 1f, 0.30f));
-        card.addElement(new LineElement(0.5, h - 0.5, w - 0.5, h - 0.5, 19, 1f, 0.30f));
+        card.addElement(new LineElement(0.5, 0.5, w - 0.5, 0.5, GlassTheme.KEY_BORDER, 1f, 0.30f));
+        card.addElement(new LineElement(0.5, 0.5, 0.5, h - 0.5, GlassTheme.KEY_BORDER, 1f, 0.30f));
+        card.addElement(new LineElement(w - 0.5, 0.5, w - 0.5, h - 0.5, GlassTheme.KEY_BORDER, 1f, 0.30f));
+        card.addElement(new LineElement(0.5, h - 0.5, w - 0.5, h - 0.5, GlassTheme.KEY_BORDER, 1f, 0.30f));
     }
 
-    /** 圆角卡片描边: 与外层卡片的圆角同心, 用环形填充画出 1.5px 边框(主题色 36 = 半透明沙色)。
+    /** 圆角卡片描边: 与外层卡片的圆角同心, 用环形填充画出 1.5px 边框(玻璃亮边)。
      *  <p>直角卡片请用 {@link #addCardBorder}, 圆角卡片请用本方法, 两者不可混用。 */
     public static void addRoundedCardBorder(Node card, int w, int h)
     {
         Area outer = new Area(UiFactory.createRoundedRect(w, h));
         outer.subtract(new Area(new RoundRectangle2D.Double(1.5, 1.5, w - 3, h - 3, 9, 9)));
-        card.addElement(new ShapeElement(outer, 36));
+        card.addElement(new ShapeElement(outer, GlassTheme.KEY_BORDER));
     }
     /** 子节点按序错峰淡入 */
     public static void addStaggeredFadeIn(Node parent, double staggerRatio)
